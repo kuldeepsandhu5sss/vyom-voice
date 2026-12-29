@@ -17,9 +17,9 @@ from .http_server import serve_http
 from .mcp_server import serve_stdio
 from .voices import (
     PRESET_VOICES,
-    find_model_files,
     get_models_dir,
     get_voice_dir,
+    is_voice_installed,
     list_all_voices,
 )
 
@@ -153,7 +153,7 @@ def main(argv: Optional[List[str]] = None) -> int:
             print(f"{'ID':<16} {'LANG':<7} {'GENDER':<8} {'STATUS':<12} {'DISK':<9} NAME")
             for spec in list_all_voices(models_dir):
                 vdir = get_voice_dir(spec.id, models_dir)
-                installed = find_model_files(vdir) is not None
+                installed = is_voice_installed(spec, models_dir)
                 status = "installed" if installed else "missing"
                 disk = f"{directory_size_mb(vdir):.1f} MB" if installed else "-"
                 print(
@@ -226,14 +226,17 @@ def main(argv: Optional[List[str]] = None) -> int:
                     )
             except ImportError:
                 print("sherpa-onnx: MISSING (run: pip install 'sherpa-onnx>=1.12.0,<2.0.0')")
+            seen_dirs = set()
             installed_count = 0
             total_mb = 0.0
             for spec in list_all_voices(models_dir):
-                vdir = get_voice_dir(spec.id, models_dir)
-                if find_model_files(vdir) is not None:
+                if is_voice_installed(spec, models_dir):
                     installed_count += 1
-                    total_mb += directory_size_mb(vdir)
-            print(f"Voices:     {installed_count} installed ({total_mb:.1f} MB total on disk)")
+                    vdir = get_voice_dir(spec.id, models_dir)
+                    if vdir not in seen_dirs:
+                        seen_dirs.add(vdir)
+                        total_mb += directory_size_mb(vdir)
+            print(f"Voices:     {installed_count} ready ({total_mb:.1f} MB total on disk)")
             return 0
 
     except Exception as exc:

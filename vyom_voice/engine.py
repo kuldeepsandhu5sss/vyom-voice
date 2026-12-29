@@ -20,6 +20,7 @@ from .expressive import (
     DEFAULT_STYLE_SPEED,
     VALID_STYLES,
     apply_fade,
+    apply_punjabi_chain,
     apply_warmth_chain,
     compact_pauses,
     gain_scale,
@@ -29,7 +30,13 @@ from .expressive import (
     trim_silence,
     vits_expressiveness,
 )
-from .voices import find_model_files, get_models_dir, resolve_voice
+from .voices import (
+    find_model_files,
+    get_models_dir,
+    is_indic_tiny_installed,
+    resolve_voice,
+    validate_punjabi_script,
+)
 
 MAX_TEXT_CHARS = 5000
 MIN_SPEED = 0.5
@@ -155,6 +162,26 @@ def _default_sherpa_loader(
     return sherpa_onnx.OfflineTts(config)
 
 
+def _default_indic_tiny_loader(model_dir: Path, num_threads: int) -> Any:
+    import sys
+
+    try:
+        import numpy  # noqa: F401
+        import onnxruntime  # noqa: F401
+    except ImportError as exc:
+        raise RuntimeError(
+            "Punjabi voices (diljot-vyom / simrat-vyom) require onnxruntime and numpy. "
+            'Run: pip install -e ".[punjabi]"'
+        ) from exc
+
+    dir_str = str(model_dir)
+    if dir_str not in sys.path:
+        sys.path.insert(0, dir_str)
+    from indic_tiny_tts import TinyTTSOnnx
+
+    return TinyTTSOnnx.from_pretrained(dir_str, threads=num_threads)
+
+
 class VoiceEngine:
     """Thread-safe TTS engine keeping at most one ONNX model in RAM at a time."""
 
@@ -235,6 +262,27 @@ class VoiceEngine:
         self._loaded_key = cache_key
         return self._tts
 
+    def _ensure_indic_loaded_locked(self, voice_id: str, model_dir: Path) -> Any:
+        # Both diljot-vyom & simrat-vyom share the single loaded punjabi-vyom runtime.
+        cache_key = ("indic_tiny_onnx", 0.0, 0.0)
+        if self._tts is not None and self._loaded_key == cache_key:
+            self._loaded_voice_id = voice_id
+            return self._tts
+        if not is_indic_tiny_installed(model_dir):
+            raise FileNotFoundError(
+                f"Punjabi model for {voice_id!r} is not installed in {model_dir}. "
+                f"Run: vyom-voice download {voice_id}"
+            )
+        if self._tts is not None:
+            self._tts = None
+            self._loaded_voice_id = None
+            self._loaded_key = None
+            gc.collect()
+        self._tts = _default_indic_tiny_loader(model_dir, self.num_threads)
+        self._loaded_voice_id = voice_id
+        self._loaded_key = cache_key
+        return self._tts
+
     def synthesize(
         self,
         text: str,
@@ -245,8 +293,8 @@ class VoiceEngine:
         """Synthesize text to 16-bit mono WAV bytes.
 
         style: 'natural' (default: single-pass clean zero-tremor VITS 0.25/0.22,
-               85 Hz HPF, 4 kHz de-grain, uncompressed -15.5 dBFS RMS),
-               'neutral' (raw Piper), 'warm', 'conversational', or 'dramatic'.
+               compact pauses max 70 ms, 85 Hz HPF, 4 kHz de-grain, -11.5 dBFS active RMS),
+               'neutral' (raw engine output), 'warm', 'conversational', or 'dramatic'.
         """
         cleaned = validate_text(text)
         mode = normalize_style(style)
@@ -256,6 +304,51 @@ class VoiceEngine:
         noise_scale, noise_scale_w = vits_expressiveness(mode)
         with self._lock:
             self._cancel_timer_locked()
+            if spec.engine == "indic_tiny_onnx":
+                validate_punjabi_script(cleaned)
+                tts = self._ensure_indic_loaded_locked(spec.id, voice_dir)
+                # Dedicated Punjabi tuning (Hindi/English stay completely untouched):
+                # - NO internal compact_pauses splicing -> 100% uninterrupted natural word flow
+                # - temperature=0.25 + 16 Euler ODE steps -> much less kanpan/vibration, clean consonants
+                # - Clean outer silence trim only + heavier deeper apply_punjabi_chain
+                # - Strip stray ASCII apostrophes (e.g. 'ਤੇ -> ਤੇ) that trip char-level tokenizer
+                pa_text = cleaned.replace("'", "").replace("’", "")
+                if mode == "neutral":
+                    tts.n_timesteps = 4
+                    tts.temperature = 0.667
+                    tts.pause_s = 0.15
+                    pa_speed = spd if speed is not None else 1.0
+                else:
+                    tts.n_timesteps = 16
+                    tts.temperature = 0.18 if spec.speaker == "male" else 0.22
+                    tts.pause_s = 0.11
+                    pa_speed = spd if speed is not None else 0.96
+                raw_wav = tts.synthesize(pa_text, voice=spec.speaker, speed=pa_speed, seed=42)
+                sr = int(tts.sample_rate)
+                samples = [float(x) for x in raw_wav]
+                if not samples or sr <= 0:
+                    raise RuntimeError(
+                        f"Punjabi engine returned empty audio for voice {spec.id!r}."
+                    )
+                if mode == "neutral":
+                    wav_bytes = encode_wav_bytes(samples, sr)
+                else:
+                    trimmed = trim_silence(samples, sr, threshold=0.005, keep_lead_ms=35.0, keep_tail_ms=65.0)
+                    # Only shrink giant 0.3-1.4s model voids; NEVER touch <140 ms word closures!
+                    tightened = compact_pauses(
+                        trimmed,
+                        sr,
+                        silence_threshold=0.008,
+                        min_pause_ms=140.0,
+                        short_ratio=0.72,
+                        max_pause_ms=240.0,
+                        fade_ms=14.0,
+                    )
+                    faded = apply_fade(tightened, sr, fade_ms=12.0)
+                    cleaned_audio = apply_punjabi_chain(faded, sr, speaker=spec.speaker)
+                    wav_bytes = encode_wav_bytes(cleaned_audio, sr)
+                self._arm_timer_locked()
+                return wav_bytes, sr, spec.id
             tts = self._ensure_loaded_locked(
                 spec.id, voice_dir, noise_scale=noise_scale, noise_scale_w=noise_scale_w
             )

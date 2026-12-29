@@ -2,8 +2,10 @@
 models/*
 !models/.gitkeep
 
-# Generated audio
+# Generated audio (allow official repo samples under samples/)
 *.wav
+!samples/
+!samples/*.wav
 *.tmp
 
 # Python

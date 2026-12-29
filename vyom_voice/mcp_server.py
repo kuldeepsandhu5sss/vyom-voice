@@ -9,7 +9,12 @@ from typing import Any, Dict, Optional
 from . import __version__
 from .downloader import directory_size_mb
 from .engine import VoiceEngine
-from .voices import find_model_files, get_voice_dir, list_all_voices
+from .voices import (
+    PUNJABI_SCRIPT_RULE,
+    get_voice_dir,
+    is_voice_installed,
+    list_all_voices,
+)
 
 PROTOCOL_VERSION = "2024-11-05"
 
@@ -17,18 +22,27 @@ TOOLS = [
     {
         "name": "speak",
         "description": (
-            "Speak short text aloud offline in Hindi or English using vyom-voice "
-            "(auto-detects Hindi Devanagari vs English when voice='auto')."
+            "Speak text aloud offline in Hindi, Punjabi, or English using vyom-voice "
+            "(auto-detects script when voice='auto'). IMPORTANT: "
+            + PUNJABI_SCRIPT_RULE
         ),
         "inputSchema": {
             "type": "object",
             "properties": {
-                "text": {"type": "string", "description": "Text to speak aloud."},
+                "text": {
+                    "type": "string",
+                    "description": (
+                        "Text to speak. For Punjabi voices (diljot-vyom / simrat-vyom), "
+                        "MUST be pure Punjabi written in Gurmukhi script (NOT Devanagari or Romanized)."
+                    ),
+                },
                 "voice": {
                     "type": "string",
                     "description": (
-                        "Voice ID or alias: 'auto' (default), 'hi-priyamvada', "
-                        "'hi-rohan', 'en-lessac', 'en-ryan', 'hindi', 'english'."
+                        "Voice ID or alias: 'auto' (default), 'deep-vyom' (HI male), "
+                        "'deepanshi-vyom' (HI female), 'veer-vyom' (HI male alt), "
+                        "'diljot-vyom' (PA male), 'simrat-vyom' (PA female), "
+                        "'emma-vyom' (EN female), 'jack-vyom' (EN male)."
                     ),
                     "default": "auto",
                 },
@@ -48,11 +62,20 @@ TOOLS = [
     },
     {
         "name": "synthesize_wav",
-        "description": "Synthesize offline Hindi or English speech to a local .wav file.",
+        "description": (
+            "Synthesize offline Hindi, Punjabi, or English speech to a local .wav file. "
+            "IMPORTANT: " + PUNJABI_SCRIPT_RULE
+        ),
         "inputSchema": {
             "type": "object",
             "properties": {
-                "text": {"type": "string", "description": "Text to convert to speech."},
+                "text": {
+                    "type": "string",
+                    "description": (
+                        "Text to convert to speech. For Punjabi voices, supply pure "
+                        "Gurmukhi Punjabi script only."
+                    ),
+                },
                 "output_path": {
                     "type": "string",
                     "description": "Destination .wav file path.",
@@ -123,7 +146,7 @@ def handle_tool_call(
             items = []
             for spec in list_all_voices(engine.models_dir):
                 vdir = get_voice_dir(spec.id, engine.models_dir)
-                installed = find_model_files(vdir) is not None
+                installed = is_voice_installed(spec, engine.models_dir)
                 items.append(
                     {
                         "id": spec.id,

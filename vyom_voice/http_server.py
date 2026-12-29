@@ -12,7 +12,7 @@ from typing import Any, Dict, Optional
 from . import __version__
 from .downloader import directory_size_mb
 from .engine import VoiceEngine
-from .voices import VOICE_ALIASES, find_model_files, get_voice_dir, list_all_voices
+from .voices import VOICE_ALIASES, get_voice_dir, is_voice_installed, list_all_voices
 
 MAX_BODY_BYTES = 64 * 1024
 
@@ -87,7 +87,7 @@ def create_server(
                 voices = []
                 for spec in list_all_voices(engine.models_dir):
                     vdir = get_voice_dir(spec.id, engine.models_dir)
-                    installed = find_model_files(vdir) is not None
+                    installed = is_voice_installed(spec, engine.models_dir)
                     voices.append(
                         {
                             "id": spec.id,

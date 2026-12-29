@@ -1,7 +1,8 @@
-"""Safe on-demand downloader and extractor for Piper sherpa-onnx voice archives."""
+"""Safe on-demand downloader for Piper sherpa-onnx and Punjabi pure-ONNX voices."""
 
 from __future__ import annotations
 
+import json
 import shutil
 import tarfile
 import tempfile
@@ -11,9 +12,13 @@ from typing import Callable, Optional
 
 from .voices import (
     PRESET_VOICES,
+    PUNJABI_HF_REPO,
+    VOICE_ALIASES,
     find_model_files,
     get_models_dir,
     get_voice_dir,
+    is_indic_tiny_installed,
+    is_voice_installed,
     validate_voice_id,
 )
 
@@ -67,6 +72,65 @@ def _locate_extracted_root(extract_dir: Path) -> Path:
     )
 
 
+def _safe_rel_path(rel: str, dest_dir: Path) -> Path:
+    p = Path(rel)
+    if p.is_absolute() or ".." in p.parts:
+        raise ValueError(f"Refusing unsafe remote path: {rel!r}")
+    target = (dest_dir.resolve() / p).resolve()
+    try:
+        target.relative_to(dest_dir.resolve())
+    except ValueError as exc:
+        raise ValueError(f"Remote path escapes destination: {rel!r}") from exc
+    return target
+
+
+def _download_indic_tiny_punjabi(
+    target_dir: Path, force: bool, emit: ProgressFn
+) -> Path:
+    """Download pure-ONNX files + lightweight runtime from Hugging Face (no PyTorch weights)."""
+    if not force and is_indic_tiny_installed(target_dir):
+        emit(
+            f"[skip] punjabi-vyom (diljot-vyom & simrat-vyom) already installed "
+            f"({directory_size_mb(target_dir)} MB)"
+        )
+        return target_dir
+
+    api_url = f"https://huggingface.co/api/models/{PUNJABI_HF_REPO}"
+    emit(f"[download] punjabi-vyom metadata: {api_url}")
+    req = urllib.request.Request(api_url, headers={"User-Agent": "vyom-voice/0.2.0"})
+    with urllib.request.urlopen(req, timeout=60) as resp:
+        siblings = json.loads(resp.read().decode("utf-8"))["siblings"]
+
+    wanted = [
+        s["rfilename"]
+        for s in siblings
+        if s["rfilename"] in ("config.json", "LICENSE.md", "MANIFEST.json")
+        or s["rfilename"].startswith("onnx/")
+        or s["rfilename"].startswith("indic_tiny_tts/")
+    ]
+    if force and target_dir.exists():
+        shutil.rmtree(target_dir)
+    target_dir.mkdir(parents=True, exist_ok=True)
+
+    for idx, rel in enumerate(wanted, 1):
+        out = _safe_rel_path(rel, target_dir)
+        if not force and out.exists() and out.stat().st_size > 0:
+            continue
+        out.parent.mkdir(parents=True, exist_ok=True)
+        url = f"https://huggingface.co/{PUNJABI_HF_REPO}/resolve/main/{rel}"
+        if idx == 1 or rel.startswith("onnx/") or idx == len(wanted):
+            emit(f"  [{idx}/{len(wanted)}] {rel}")
+        freq = urllib.request.Request(url, headers={"User-Agent": "vyom-voice/0.2.0"})
+        with urllib.request.urlopen(freq, timeout=180) as fresp, out.open("wb") as fp:
+            shutil.copyfileobj(fresp, fp, length=1024 * 256)
+
+    emit(
+        f"[ready] punjabi-vyom (diljot-vyom + simrat-vyom) installed at "
+        f"{target_dir} ({directory_size_mb(target_dir)} MB)"
+    )
+    return target_dir
+
+
 def download_voice(
     voice_id: str,
     models_dir: Optional[Path] = None,
@@ -75,7 +139,9 @@ def download_voice(
 ) -> Path:
     """Download and safely install a preset voice model into models_dir."""
     emit = log or (lambda msg: None)
-    safe_id = validate_voice_id(voice_id.strip().lower())
+    raw = voice_id.strip().lower()
+    canonical = VOICE_ALIASES.get(raw, raw)
+    safe_id = validate_voice_id(canonical)
     if safe_id not in PRESET_VOICES:
         valid = ", ".join(PRESET_VOICES.keys())
         raise ValueError(f"Unknown preset voice {voice_id!r}. Valid presets: {valid}")
@@ -84,7 +150,10 @@ def download_voice(
     base.mkdir(parents=True, exist_ok=True)
     target_dir = get_voice_dir(safe_id, base)
 
-    if not force and find_model_files(target_dir) is not None:
+    if spec.engine == "indic_tiny_onnx":
+        return _download_indic_tiny_punjabi(target_dir, force=force, emit=emit)
+
+    if not force and is_voice_installed(spec, base):
         emit(f"[skip] {safe_id} already installed ({directory_size_mb(target_dir)} MB)")
         return target_dir
 
@@ -99,7 +168,7 @@ def download_voice(
 
         emit(f"[download] {safe_id}: {spec.url}")
         req = urllib.request.Request(
-            spec.url, headers={"User-Agent": "vyom-voice/0.1.0"}
+            spec.url, headers={"User-Agent": "vyom-voice/0.2.0"}
         )
         with urllib.request.urlopen(req, timeout=120) as resp, archive_path.open("wb") as out:
             total = int(resp.headers.get("Content-Length") or 0)
@@ -134,7 +203,9 @@ def download_voice(
 
 def remove_voice(voice_id: str, models_dir: Optional[Path] = None) -> bool:
     """Delete an installed voice directory safely. Returns True if removed."""
-    target_dir = get_voice_dir(voice_id, models_dir)
+    raw = voice_id.strip().lower()
+    canonical = VOICE_ALIASES.get(raw, raw)
+    target_dir = get_voice_dir(canonical, models_dir)
     if not target_dir.exists():
         return False
     shutil.rmtree(target_dir)

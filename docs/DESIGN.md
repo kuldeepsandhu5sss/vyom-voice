@@ -23,10 +23,11 @@ An ultra-tiny, headless, offline Hindi + English Text-to-Speech (TTS) engine bui
 3. **Forking `debpalash/VoiceStudio` directly:** Tightly coupled to Electron/PyTorch/FastAPI and carries AGPL-3.0 obligations; stripping it down costs more effort than building cleanly with `sherpa-onnx`.
 
 ## Architecture
-- `vyom_voice/voices.py` — Preset registry (2 Hindi + 2 English default, 1 optional Hindi male), Devanagari-based `auto` language routing, and drop-in scanner for custom Piper `.onnx` folders in `models/`.
-- `vyom_voice/downloader.py` — HTTPS download with streaming progress, safe tar extraction (`filter="data"` + path check), archive cleanup, and disk usage reporting.
-- `vyom_voice/engine.py` — Thread-safe lazy `OfflineTts` cache (max 1 model loaded), idle auto-unload daemon timer, stdlib 16-bit PCM WAV writer, and safe cross-platform audio playback (`winsound` on Windows, `afplay` on macOS, `paplay`/`aplay`/`ffplay` on Linux, no `shell=True`).
-- `vyom_voice/mcp_server.py` — Zero-dependency JSON-RPC 2.0 MCP server over `stdio` exposing `speak`, `synthesize_wav`, `list_voices`, and `unload_model`.
+- `vyom_voice/voices.py` — Branded `-vyom` voice registry (Hindi: `deep-vyom`, `deepanshi-vyom`, `veer-vyom`; Punjabi: `diljot-vyom`, `simrat-vyom`; English: `emma-vyom`, `jack-vyom`), script-based auto-detect (Gurmukhi/Devanagari/Latin), `validate_punjabi_script()` enforcement, and custom Piper drop-in scanner.
+- `vyom_voice/downloader.py` — Safe HTTPS downloader for both Piper `tar.bz2` archives (`filter="data"` + path check) and pure-ONNX Punjabi files (`sulabhkatiyar/indic-tiny-tts-punjabi`, zero PyTorch weights).
+- `vyom_voice/expressive.py` — Pure stdlib DSP (`array('f')`): silence trimming, dead-air pause compaction, VITS noise/speed presets, Hindi/English `natural` zero-tremor chain, dedicated Punjabi `male`/`female` warm chains with transparent spike limiting (`clipped=0`).
+- `vyom_voice/engine.py` — Thread-safe lazy single-model cache (`sherpa-onnx` for HI/EN, `onnxruntime` for PA), idle auto-unload timer, stdlib 16-bit PCM WAV writer, and safe OS playback (never `shell=True`).
+- `vyom_voice/mcp_server.py` — Zero-dependency JSON-RPC 2.0 MCP server over `stdio` exposing `speak`, `synthesize_wav`, `list_voices`, and `unload_model` (embeds the pure-Gurmukhi Punjabi rule in tool schemas).
 - `vyom_voice/http_server.py` — Zero-dependency stdlib `ThreadingHTTPServer` bound strictly to `127.0.0.1` by default, exposing `GET /health`, `GET /v1/models`, `GET /v1/voices`, and OpenAI-compatible `POST /v1/audio/speech` with optional `VYOM_VOICE_API_KEY` Bearer auth.
 - `vyom_voice/cli.py` — Entry point (`vyom-voice`): `speak`, `save`, `list`, `download`, `remove`, `mcp`, `serve`, `hook`, `doctor`.
 

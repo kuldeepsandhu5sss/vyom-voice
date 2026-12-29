@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>vyom-voice — Official Voice Samples</title>
+  <style>
+    :root { color-scheme: dark; }
+    body {
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      max-width: 920px; margin: 2rem auto; padding: 0 1rem;
+      background: #0d1117; color: #e6edf3; line-height: 1.5;
+    }
+    h1 { margin-bottom: 0.25rem; }
+    p.sub { color: #8b949e; margin-top: 0; }
+    .card {
+      background: #161b22; border: 1px solid #30363d; border-radius: 12px;
+      padding: 1rem 1.25rem; margin: 1rem 0;
+    }
+    .script { font-size: 0.85rem; color: #8b949e; margin: 0.4rem 0 0; }
+    .row {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-top: 0.75rem;
+    }
+    .label { font-size: 0.82rem; color: #8b949e; margin-bottom: 0.25rem; }
+    audio { width: 100%; height: 36px; }
+    .badge {
+      display: inline-block; padding: 0.15rem 0.55rem; border-radius: 999px;
+      font-size: 0.75rem; background: #1f6feb33; color: #79c0ff; margin-left: 0.5rem;
+    }
+    @media (max-width: 640px) { .row { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <h1>vyom-voice</h1>
+  <p class="sub">Official showcase script — all 7 voices rendered dry (without music) and with original royalty-free cinematic background music.</p>
+
+  <div class="card">
+    <strong>deep-vyom</strong><span class="badge">Hindi · Male · Default</span>
+    <div class="row">
+      <div><div class="label">Without music (Dry)</div><audio controls preload="none" src="deep-vyom_dry.wav"></audio></div>
+      <div><div class="label">With music</div><audio controls preload="none" src="deep-vyom_music.wav"></audio></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <strong>deepanshi-vyom</strong><span class="badge">Hindi · Female</span>
+    <div class="row">
+      <div><div class="label">Without music (Dry)</div><audio controls preload="none" src="deepanshi-vyom_dry.wav"></audio></div>
+      <div><div class="label">With music</div><audio controls preload="none" src="deepanshi-vyom_music.wav"></audio></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <strong>veer-vyom</strong><span class="badge">Hindi · Male (Alt)</span>
+    <div class="row">
+      <div><div class="label">Without music (Dry)</div><audio controls preload="none" src="veer-vyom_dry.wav"></audio></div>
+      <div><div class="label">With music</div><audio controls preload="none" src="veer-vyom_music.wav"></audio></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <strong>diljot-vyom</strong><span class="badge">Punjabi · Male · Default</span>
+    <p class="script">Pure Gurmukhi Punjabi script enforced automatically by vyom-voice.</p>
+    <div class="row">
+      <div><div class="label">Without music (Dry)</div><audio controls preload="none" src="diljot-vyom_dry.wav"></audio></div>
+      <div><div class="label">With music</div><audio controls preload="none" src="diljot-vyom_music.wav"></audio></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <strong>simrat-vyom</strong><span class="badge">Punjabi · Female</span>
+    <div class="row">
+      <div><div class="label">Without music (Dry)</div><audio controls preload="none" src="simrat-vyom_dry.wav"></audio></div>
+      <div><div class="label">With music</div><audio controls preload="none" src="simrat-vyom_music.wav"></audio></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <strong>emma-vyom</strong><span class="badge">English · Female · Default</span>
+    <div class="row">
+      <div><div class="label">Without music (Dry)</div><audio controls preload="none" src="emma-vyom_dry.wav"></audio></div>
+      <div><div class="label">With music</div><audio controls preload="none" src="emma-vyom_music.wav"></audio></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <strong>jack-vyom</strong><span class="badge">English · Male</span>
+    <div class="row">
+      <div><div class="label">Without music (Dry)</div><audio controls preload="none" src="jack-vyom_dry.wav"></audio></div>
+      <div><div class="label">With music</div><audio controls preload="none" src="jack-vyom_music.wav"></audio></div>
+    </div>
+  </div>
+</body>
+</html>

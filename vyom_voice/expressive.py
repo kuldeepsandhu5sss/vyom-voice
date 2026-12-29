@@ -608,7 +608,7 @@ def _compress_and_level(
 
     active_rms = math.sqrt(sq_sum / active_n)
     desired_rms = 10.0 ** (target_rms_db / 20.0)
-    makeup = max(0.25, min(3.5, desired_rms / max(1e-6, active_rms)))
+    makeup = max(0.25, min(10.0, desired_rms / max(1e-6, active_rms)))
 
     if not use_compression:
         # Linear gain preserves micro-dynamics; soft knee only catches rare top spikes
@@ -660,6 +660,134 @@ def _compress_and_level(
         for i in range(n):
             out[i] *= norm
     return out
+
+
+def apply_punjabi_chain(
+    samples: Sequence[float], sample_rate: int, speaker: str = "female"
+) -> array.array:
+    """Zero-distortion mastering chain for Punjabi (diljot-vyom / simrat-vyom).
+
+    'female' (simrat-vyom) keeps its approved settings untouched.
+    'male' (diljot-vyom) gets deeper bass, chest weight, grit smoothing, and
+    a smooth lookahead-style peak limiter so it is fuller, louder, and crack-free.
+    """
+    n = len(samples)
+    if n == 0:
+        return array.array("f")
+
+    if speaker == "male":
+        hp = _highpass(50.0, sample_rate)
+        bass = _low_shelf(135.0, sample_rate, gain_db=6.5)               # Deep heavy male bass
+        chest = _peaking_eq(220.0, sample_rate, q=0.85, gain_db=3.2)     # Thick chest body (not "patli")
+        throat = _peaking_eq(340.0, sample_rate, q=1.0, gain_db=1.5)     # Relaxed lower-throat fullness
+        nasal_cut = _peaking_eq(1250.0, sample_rate, q=1.3, gain_db=-1.8)
+        harsh_cut = _peaking_eq(2800.0, sample_rate, q=1.1, gain_db=-1.2)
+        grain = _peaking_eq(4200.0, sample_rate, q=1.5, gain_db=-2.0)    # Remove Vocos grit/crackle
+        top_soft = _high_shelf(5600.0, sample_rate, gain_db=-1.6)
+        processed = array.array("f", [0.0] * n)
+        for i, s in enumerate(samples):
+            x = hp.process(float(s))
+            x = bass.process(x)
+            x = chest.process(x)
+            x = throat.process(x)
+            x = nasal_cut.process(x)
+            x = harsh_cut.process(x)
+            x = grain.process(x)
+            processed[i] = top_soft.process(x)
+
+        # Smooth active RMS lift + true lookahead-smoothed gain envelope (zero crackle!)
+        sq_sum = 0.0
+        active_n = 0
+        for s in processed:
+            if abs(s) > 0.008:
+                sq_sum += s * s
+                active_n += 1
+        if active_n == 0:
+            return processed
+        active_rms = math.sqrt(sq_sum / active_n)
+        desired_rms = 10.0 ** (-12.5 / 20.0)
+        makeup = min(8.0, desired_rms / max(1e-6, active_rms))
+
+        ceiling = 0.93
+        scaled = array.array("f", (s * makeup for s in processed))
+        # Short 4 ms moving-window peak envelope -> smooth gain curve (no 0-ms clicks!)
+        lookahead = max(1, int(sample_rate * 0.004))
+        rel = math.exp(-1.0 / max(1.0, sample_rate * 0.16))
+        atk = math.exp(-1.0 / max(1.0, sample_rate * 0.003))
+        env = 0.0
+        out = array.array("f", [0.0] * n)
+        # Pre-compute forward peak in small chunks for fast O(n) execution
+        from collections import deque
+        dq: deque[int] = deque()
+        for i in range(min(lookahead, n)):
+            val = abs(scaled[i])
+            while dq and abs(scaled[dq[-1]]) <= val:
+                dq.pop()
+            dq.append(i)
+        for i in range(n):
+            j = i + lookahead
+            if j < n:
+                val = abs(scaled[j])
+                while dq and abs(scaled[dq[-1]]) <= val:
+                    dq.pop()
+                dq.append(j)
+            while dq and dq[0] < i:
+                dq.popleft()
+            target_env = abs(scaled[dq[0]]) if dq else abs(scaled[i])
+            coeff = atk if target_env > env else rel
+            env = coeff * env + (1.0 - coeff) * target_env
+            g = (ceiling / env) if env > ceiling else 1.0
+            y = scaled[i] * g
+            if y > ceiling:
+                y = ceiling
+            elif y < -ceiling:
+                y = -ceiling
+            out[i] = y
+        return out
+
+    # Approved female (simrat-vyom) settings — untouched!
+    hp = _highpass(55.0, sample_rate)
+    bass = _low_shelf(150.0, sample_rate, gain_db=4.8)
+    throat = _peaking_eq(260.0, sample_rate, q=0.9, gain_db=2.0)
+    nasal_cut = _peaking_eq(1250.0, sample_rate, q=1.4, gain_db=-1.5)
+    grain = _peaking_eq(3900.0, sample_rate, q=1.6, gain_db=-1.4)
+    top_soft = _high_shelf(5500.0, sample_rate, gain_db=-1.2)
+    processed = array.array("f", [0.0] * n)
+    for i, s in enumerate(samples):
+        x = hp.process(float(s))
+        x = bass.process(x)
+        x = throat.process(x)
+        x = nasal_cut.process(x)
+        x = grain.process(x)
+        processed[i] = top_soft.process(x)
+
+    sq_sum = 0.0
+    active_n = 0
+    for s in processed:
+        if abs(s) > 0.008:
+            sq_sum += s * s
+            active_n += 1
+    if active_n == 0:
+        return processed
+    active_rms = math.sqrt(sq_sum / active_n)
+    desired_rms = 10.0 ** (-14.0 / 20.0)
+    makeup = min(6.0, desired_rms / max(1e-6, active_rms))
+
+    ceiling = 0.90
+    rel = math.exp(-1.0 / max(1.0, sample_rate * 0.14))
+    env = 0.0
+    for i in range(n):
+        x = processed[i] * makeup
+        ax = abs(x)
+        env = max(ax, env * rel + ax * (1.0 - rel)) if ax > env else env * rel + ax * (1.0 - rel)
+        g = (ceiling / env) if env > ceiling else 1.0
+        y = x * g
+        if y > ceiling:
+            y = ceiling
+        elif y < -ceiling:
+            y = -ceiling
+        processed[i] = y
+    return processed
 
 
 def apply_warmth_chain(

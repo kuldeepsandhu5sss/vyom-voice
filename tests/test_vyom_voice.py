@@ -41,6 +41,7 @@ from vyom_voice.voices import (
     detect_language,
     discover_custom_voices,
     resolve_voice,
+    validate_punjabi_script,
     validate_voice_id,
 )
 
@@ -65,6 +66,7 @@ class FakeTts:
 
 class VoicesTests(unittest.TestCase):
     def test_detect_language(self) -> None:
+        self.assertEqual(detect_language("ਸਤ ਸ੍ਰੀ ਅਕਾਲ"), "pa")
         self.assertEqual(detect_language("नमस्ते दोस्त"), "hi")
         self.assertEqual(detect_language("Build done: काम पूरा हुआ"), "hi")
         self.assertEqual(detect_language("Build passed cleanly"), "en")
@@ -73,26 +75,48 @@ class VoicesTests(unittest.TestCase):
         for bad in ("", "../etc", "a/b", "..\\foo", ".hidden", "voice with space"):
             with self.assertRaises(ValueError):
                 validate_voice_id(bad)
-        self.assertEqual(validate_voice_id("hi-priyamvada"), "hi-priyamvada")
+        self.assertEqual(validate_voice_id("deep-vyom"), "deep-vyom")
+        self.assertEqual(validate_voice_id("diljot-vyom"), "diljot-vyom")
         self.assertEqual(validate_voice_id("my_voice_1"), "my_voice_1")
 
     def test_auto_and_custom_discovery(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             base = Path(tmp)
-            _create_fake_voice(base, "hi-priyamvada")
-            _create_fake_voice(base, "en-lessac")
+            _create_fake_voice(base, "deep-vyom")
+            _create_fake_voice(base, "deepanshi-vyom")
+            _create_fake_voice(base, "emma-vyom")
             _create_fake_voice(base, "custom-narrator")
 
             spec_hi, _ = resolve_voice("auto", "नमस्ते", base)
             spec_en, _ = resolve_voice("auto", "Hello world", base)
             spec_alias, _ = resolve_voice("nova", "", base)
+            spec_legacy, _ = resolve_voice("hi-pratham", "", base)
+            spec_pa_m, _ = resolve_voice("diljot-vyom", "", base)
+            spec_pa_f, _ = resolve_voice("simrat-vyom", "", base)
+            spec_jack, _ = resolve_voice("jack-vyom", "", base)
             spec_custom, _ = resolve_voice("custom-narrator", "", base)
 
-            self.assertEqual(spec_hi.id, "hi-priyamvada")
-            self.assertEqual(spec_en.id, "en-lessac")
-            self.assertEqual(spec_alias.id, "hi-priyamvada")
+            self.assertEqual(spec_hi.id, "deep-vyom")
+            self.assertEqual(spec_en.id, "emma-vyom")
+            self.assertEqual(spec_alias.id, "deepanshi-vyom")
+            self.assertEqual(spec_legacy.id, "deep-vyom")
+            self.assertEqual(spec_jack.id, "jack-vyom")
+            self.assertEqual((spec_pa_m.id, spec_pa_m.speaker), ("diljot-vyom", "male"))
+            self.assertEqual((spec_pa_f.id, spec_pa_f.speaker), ("simrat-vyom", "female"))
             self.assertTrue(spec_custom.custom)
             self.assertIn("custom-narrator", discover_custom_voices(base))
+
+    def test_punjabi_script_rule_enforcement(self) -> None:
+        # Pure Gurmukhi passes (even with English tech term inside)
+        validate_punjabi_script("ਸਤ ਸ੍ਰੀ ਅਕਾਲ! ਅੱਜ ਮੌਸਮ ਬਹੁਤ ਵਧੀਆ ਹੈ।")
+        validate_punjabi_script("ਸਤ ਸ੍ਰੀ ਅਕਾਲ, build pass ਹੋ ਗਿਆ।")
+        # Hindi Devanagari or Romanized Punjabi MUST be rejected with guidance
+        with self.assertRaises(ValueError) as ctx_hi:
+            validate_punjabi_script("नमस्ते दोस्त, कैसे हो?")
+        self.assertIn("Gurmukhi", str(ctx_hi.exception))
+        with self.assertRaises(ValueError) as ctx_rom:
+            validate_punjabi_script("Sat sri akal veer ki haal hai")
+        self.assertIn("Gurmukhi", str(ctx_rom.exception))
 
 
 class EngineTests(unittest.TestCase):
@@ -122,8 +146,8 @@ class EngineTests(unittest.TestCase):
     def test_single_model_cache_and_idle_unload(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             base = Path(tmp)
-            _create_fake_voice(base, "hi-priyamvada")
-            _create_fake_voice(base, "en-lessac")
+            _create_fake_voice(base, "deepanshi-vyom")
+            _create_fake_voice(base, "emma-vyom")
             loaded = []
 
             def loader(onnx_path: Path, tokens_path: Path, data_dir: Path, threads: int):
@@ -135,18 +159,18 @@ class EngineTests(unittest.TestCase):
                 models_dir=base, idle_seconds=0.35, num_threads=1, loader=loader
             )
             _, sr, v1 = engine.synthesize("नमस्ते", voice="auto")
-            self.assertEqual((sr, v1), (22050, "hi-priyamvada"))
-            self.assertEqual(engine.status()["loaded_voice"], "hi-priyamvada")
+            self.assertEqual((sr, v1), (22050, "deepanshi-vyom"))
+            self.assertEqual(engine.status()["loaded_voice"], "deepanshi-vyom")
 
             # Same voice reuses loaded model
-            engine.synthesize("फिर से नमस्ते", voice="hi-priyamvada")
+            engine.synthesize("फिर से नमस्ते", voice="deepanshi-vyom")
             self.assertEqual(len(loaded), 1)
 
             # Switching replaces the single cached model
-            _, _, v2 = engine.synthesize("Hello", voice="en-lessac")
-            self.assertEqual(v2, "en-lessac")
+            _, _, v2 = engine.synthesize("Hello", voice="emma-vyom")
+            self.assertEqual(v2, "emma-vyom")
             self.assertEqual(len(loaded), 2)
-            self.assertEqual(engine.status()["loaded_voice"], "en-lessac")
+            self.assertEqual(engine.status()["loaded_voice"], "emma-vyom")
 
             # Idle auto-unload drops model from RAM
             time.sleep(0.60)
@@ -173,8 +197,8 @@ class ProtocolTests(unittest.TestCase):
     def setUp(self) -> None:
         self._tmp = tempfile.TemporaryDirectory()
         self.base = Path(self._tmp.name)
-        _create_fake_voice(self.base, "hi-priyamvada")
-        _create_fake_voice(self.base, "en-lessac")
+        _create_fake_voice(self.base, "deepanshi-vyom")
+        _create_fake_voice(self.base, "emma-vyom")
         self.engine = VoiceEngine(
             models_dir=self.base,
             idle_seconds=0,
@@ -264,7 +288,7 @@ class ProtocolTests(unittest.TestCase):
             with urllib.request.urlopen(req_ok) as resp:
                 self.assertEqual(resp.status, 200)
                 self.assertEqual(resp.headers["Content-Type"], "audio/wav")
-                self.assertEqual(resp.headers["X-Vyom-Voice"], "hi-priyamvada")
+                self.assertEqual(resp.headers["X-Vyom-Voice"], "deepanshi-vyom")
                 self.assertTrue(resp.read().startswith(b"RIFF"))
 
             # Rejects non-wav format cleanly
@@ -300,7 +324,7 @@ class ExpressiveTests(unittest.TestCase):
     def test_natural_style_uses_single_pass_clean_chain(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             base = Path(tmp)
-            _create_fake_voice(base, "hi-pratham")
+            _create_fake_voice(base, "deep-vyom")
             tts_box = []
 
             def loader(o, t, d, n):
@@ -313,7 +337,7 @@ class ExpressiveTests(unittest.TestCase):
                 "एक सच्चाई बताऊँ? सही समय नहीं होता।",
                 voice="auto",
             )
-            self.assertEqual((sr, vid), (22050, "hi-pratham"))
+            self.assertEqual((sr, vid), (22050, "deep-vyom"))
             self.assertTrue(wav_bytes.startswith(b"RIFF"))
             # Single-pass: exactly 1 TTS generate call at default 1.18 speed
             self.assertEqual(len(tts_box[0].calls), 1)
@@ -379,7 +403,7 @@ class ExpressiveTests(unittest.TestCase):
     def test_engine_dramatic_style_end_to_end(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             base = Path(tmp)
-            _create_fake_voice(base, "hi-priyamvada")
+            _create_fake_voice(base, "deepanshi-vyom")
             engine = VoiceEngine(
                 models_dir=base,
                 idle_seconds=0,
@@ -391,7 +415,7 @@ class ExpressiveTests(unittest.TestCase):
                 speed=1.0,
                 style="dramatic",
             )
-            self.assertEqual((sr, vid), (22050, "hi-priyamvada"))
+            self.assertEqual((sr, vid), (22050, "deepanshi-vyom"))
             self.assertTrue(wav_bytes.startswith(b"RIFF"))
             self.assertGreater(len(wav_bytes), 20000)
 
