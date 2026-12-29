@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>vyom-voice — Official Voice Samples</title>
+  <style>
+    :root { color-scheme: dark; }
+    body {
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      max-width: 920px; margin: 2rem auto; padding: 0 1rem;
+      background: #0d1117; color: #e6edf3; line-height: 1.5;
+    }
+    h1 { margin-bottom: 0.25rem; }
+    p.sub { color: #8b949e; margin-top: 0; }
+    .links { margin: 0.75rem 0 1.5rem; }
+    .links a {
+      display: inline-block; padding: 0.45rem 0.9rem; border-radius: 8px;
+      background: #21262d; border: 1px solid #30363d; color: #e6edf3;
+      text-decoration: none; font-size: 0.9rem; margin-right: 0.5rem;
+    }
+    .links a:hover { border-color: #58a6ff; }
+    .card {
+      background: #161b22; border: 1px solid #30363d; border-radius: 12px;
+      padding: 1rem 1.25rem; margin: 1rem 0;
+    }
+    .row {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-top: 0.75rem;
+    }
+    .label { font-size: 0.82rem; color: #8b949e; margin-bottom: 0.25rem; }
+    audio { width: 100%; height: 38px; }
+    .badge {
+      display: inline-block; padding: 0.15rem 0.55rem; border-radius: 999px;
+      font-size: 0.75rem; background: #1f6feb33; color: #79c0ff; margin-left: 0.5rem;
+    }
+    .badge.pa { background: #3fb95026; color: #7ee787; }
+    .badge.en { background: #d2992226; color: #e3b341; }
+    @media (max-width: 640px) { .row { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <h1>vyom-voice</h1>
+  <p class="sub">Ultra-tiny offline Hindi, Punjabi &amp; English TTS for AI coding agents — press play on any sample below (dry vs with original royalty-free cinematic music).</p>
+  <div class="links">
+    <a href="https://github.com/kuldeepsandhu5sss/vyom-voice">GitHub Repo</a>
+    <a href="https://github.com/kuldeepsandhu5sss/vyom-voice#quick-start--all-commands">Install Guide</a>
+  </div>
+
+  <div class="card">
+    <strong>deep-vyom</strong><span class="badge">Hindi · Male · Default</span>
+    <div class="row">
+      <div><div class="label">Without music (Dry)</div><audio controls preload="none" src="samples/deep-vyom_dry.wav"></audio></div>
+      <div><div class="label">With music</div><audio controls preload="none" src="samples/deep-vyom_music.wav"></audio></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <strong>deepanshi-vyom</strong><span class="badge">Hindi · Female</span>
+    <div class="row">
+      <div><div class="label">Without music (Dry)</div><audio controls preload="none" src="samples/deepanshi-vyom_dry.wav"></audio></div>
+      <div><div class="label">With music</div><audio controls preload="none" src="samples/deepanshi-vyom_music.wav"></audio></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <strong>veer-vyom</strong><span class="badge">Hindi · Male (Alt)</span>
+    <div class="row">
+      <div><div class="label">Without music (Dry)</div><audio controls preload="none" src="samples/veer-vyom_dry.wav"></audio></div>
+      <div><div class="label">With music</div><audio controls preload="none" src="samples/veer-vyom_music.wav"></audio></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <strong>diljot-vyom</strong><span class="badge pa">Punjabi · Male · Default</span>
+    <div class="row">
+      <div><div class="label">Without music (Dry)</div><audio controls preload="none" src="samples/diljot-vyom_dry.wav"></audio></div>
+      <div><div class="label">With music</div><audio controls preload="none" src="samples/diljot-vyom_music.wav"></audio></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <strong>simrat-vyom</strong><span class="badge pa">Punjabi · Female</span>
+    <div class="row">
+      <div><div class="label">Without music (Dry)</div><audio controls preload="none" src="samples/simrat-vyom_dry.wav"></audio></div>
+      <div><div class="label">With music</div><audio controls preload="none" src="samples/simrat-vyom_music.wav"></audio></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <strong>emma-vyom</strong><span class="badge en">English · Female · Default</span>
+    <div class="row">
+      <div><div class="label">Without music (Dry)</div><audio controls preload="none" src="samples/emma-vyom_dry.wav"></audio></div>
+      <div><div class="label">With music</div><audio controls preload="none" src="samples/emma-vyom_music.wav"></audio></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <strong>jack-vyom</strong><span class="badge en">English · Male</span>
+    <div class="row">
+      <div><div class="label">Without music (Dry)</div><audio controls preload="none" src="samples/jack-vyom_dry.wav"></audio></div>
+      <div><div class="label">With music</div><audio controls preload="none" src="samples/jack-vyom_music.wav"></audio></div>
+    </div>
+  </div>
+</body>
+</html>

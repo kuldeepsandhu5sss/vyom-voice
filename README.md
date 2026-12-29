@@ -13,21 +13,23 @@ Ultra-tiny, **zero-frontend, zero-cloning, offline Hindi + Punjabi + English TTS
 
 ---
 
-## Official Showcase Voice Samples (Dry & With Music)
+## Official Showcase Voice Samples (Play Inline — Dry & With Music)
 
-All 14 WAV samples are included in [`samples/`](samples/) using the exact official showcase script and original royalty-free cinematic bed (`Am7 → Fmaj7 → C → G`, `intro=1.2s`, `outro=2.6s`, smooth sidechain auto-ducking).
+> **Instant Play/Pause Web Player:** [`https://kuldeepsandhu5sss.github.io/vyom-voice/`](https://kuldeepsandhu5sss.github.io/vyom-voice/) *(enable GitHub Pages: `Settings → Pages → main / (root)`)*
+
+All 14 samples include **animated waveform `.mp4` previews** (play in-browser on GitHub without downloading!) plus raw **`.wav`** files using the exact official showcase script and original royalty-free cinematic bed (`Am7 → Fmaj7 → C → G`, `intro=1.2s`, `outro=2.6s`, smooth sidechain auto-ducking).
 
 | Voice ID | Language | Gender | Without Music (Dry) | With Music |
 | :--- | :--- | :--- | :--- | :--- |
-| **`deep-vyom`** *(default HI)* | Hindi (`hi`) | Male | [deep-vyom_dry.wav](samples/deep-vyom_dry.wav) | [deep-vyom_music.wav](samples/deep-vyom_music.wav) |
-| **`deepanshi-vyom`** | Hindi (`hi`) | Female | [deepanshi-vyom_dry.wav](samples/deepanshi-vyom_dry.wav) | [deepanshi-vyom_music.wav](samples/deepanshi-vyom_music.wav) |
-| **`veer-vyom`** *(alt HI)* | Hindi (`hi`) | Male | [veer-vyom_dry.wav](samples/veer-vyom_dry.wav) | [veer-vyom_music.wav](samples/veer-vyom_music.wav) |
-| **`diljot-vyom`** *(default PA)* | Punjabi (`pa`) | Male | [diljot-vyom_dry.wav](samples/diljot-vyom_dry.wav) | [diljot-vyom_music.wav](samples/diljot-vyom_music.wav) |
-| **`simrat-vyom`** | Punjabi (`pa`) | Female | [simrat-vyom_dry.wav](samples/simrat-vyom_dry.wav) | [simrat-vyom_music.wav](samples/simrat-vyom_music.wav) |
-| **`emma-vyom`** *(default EN)* | English (`en`) | Female | [emma-vyom_dry.wav](samples/emma-vyom_dry.wav) | [emma-vyom_music.wav](samples/emma-vyom_music.wav) |
-| **`jack-vyom`** | English (`en`) | Male | [jack-vyom_dry.wav](samples/jack-vyom_dry.wav) | [jack-vyom_music.wav](samples/jack-vyom_music.wav) |
+| **`deep-vyom`** *(default HI)* | Hindi (`hi`) | Male | [▶ Play](samples/video/deep-vyom_dry.mp4) · [wav](samples/deep-vyom_dry.wav) | [▶ Play](samples/video/deep-vyom_music.mp4) · [wav](samples/deep-vyom_music.wav) |
+| **`deepanshi-vyom`** | Hindi (`hi`) | Female | [▶ Play](samples/video/deepanshi-vyom_dry.mp4) · [wav](samples/deepanshi-vyom_dry.wav) | [▶ Play](samples/video/deepanshi-vyom_music.mp4) · [wav](samples/deepanshi-vyom_music.wav) |
+| **`veer-vyom`** *(alt HI)* | Hindi (`hi`) | Male | [▶ Play](samples/video/veer-vyom_dry.mp4) · [wav](samples/veer-vyom_dry.wav) | [▶ Play](samples/video/veer-vyom_music.mp4) · [wav](samples/veer-vyom_music.wav) |
+| **`diljot-vyom`** *(default PA)* | Punjabi (`pa`) | Male | [▶ Play](samples/video/diljot-vyom_dry.mp4) · [wav](samples/diljot-vyom_dry.wav) | [▶ Play](samples/video/diljot-vyom_music.mp4) · [wav](samples/diljot-vyom_music.wav) |
+| **`simrat-vyom`** | Punjabi (`pa`) | Female | [▶ Play](samples/video/simrat-vyom_dry.mp4) · [wav](samples/simrat-vyom_dry.wav) | [▶ Play](samples/video/simrat-vyom_music.mp4) · [wav](samples/simrat-vyom_music.wav) |
+| **`emma-vyom`** *(default EN)* | English (`en`) | Female | [▶ Play](samples/video/emma-vyom_dry.mp4) · [wav](samples/emma-vyom_dry.wav) | [▶ Play](samples/video/emma-vyom_music.mp4) · [wav](samples/emma-vyom_music.wav) |
+| **`jack-vyom`** | English (`en`) | Male | [▶ Play](samples/video/jack-vyom_dry.mp4) · [wav](samples/jack-vyom_dry.wav) | [▶ Play](samples/video/jack-vyom_music.mp4) · [wav](samples/jack-vyom_music.wav) |
 
-> **Browser Player:** Open [`samples/index.html`](samples/index.html) locally — or visit the live player once **GitHub Pages** (`Settings → Pages → main / (root)`) is enabled: `https://kuldeepsandhu5sss.github.io/vyom-voice/samples/`
+*(Note: GitHub strips HTML `<audio>` tags inside `README.md`. To embed Play/Pause bars directly on the README page itself — just like major TTS repos — drag any `.mp4` from `samples/video/` into GitHub's README web editor; GitHub auto-uploads it to `user-attachments` as an inline `<video>` player!)*
 
 ### Official Showcase Scripts
 - **Hindi (`deep-vyom`, `deepanshi-vyom`, `veer-vyom`):**
