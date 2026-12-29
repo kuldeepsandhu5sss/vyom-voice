@@ -1,0 +1,3 @@
+[mcp_servers.vyom-voice]
+command = "vyom-voice"
+args = ["mcp"]

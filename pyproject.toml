@@ -1,0 +1,31 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "vyom-voice"
+version = "0.1.0"
+description = "Ultra-tiny, headless, offline Hindi + English TTS (MCP + CLI + OpenAI-compatible API) for AI coding agents on <=500 MB RAM systems."
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.10"
+dependencies = [
+    "sherpa-onnx>=1.12.0,<2.0.0",
+]
+keywords = ["tts", "hindi", "english", "mcp", "claude-code", "codex", "opencode", "sherpa-onnx", "piper", "offline"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Developers",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Multimedia :: Sound/Audio :: Speech",
+]
+
+[project.scripts]
+vyom-voice = "vyom_voice.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["vyom_voice*"]

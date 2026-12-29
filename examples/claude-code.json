@@ -1,0 +1,20 @@
+{
+  "mcpServers": {
+    "vyom-voice": {
+      "command": "vyom-voice",
+      "args": ["mcp"]
+    }
+  },
+  "hooks": {
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "vyom-voice hook --voice auto --max-chars 240"
+          }
+        ]
+      }
+    ]
+  }
+}

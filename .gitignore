@@ -1,0 +1,22 @@
+# Models (downloaded on demand — keep git repo tiny)
+models/*
+!models/.gitkeep
+
+# Generated audio
+*.wav
+*.tmp
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+dist/
+build/
+.venv/
+venv/
+
+# OS / editors
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

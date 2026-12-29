@@ -1,0 +1,9 @@
+{
+  "mcp": {
+    "vyom-voice": {
+      "type": "local",
+      "command": ["vyom-voice", "mcp"],
+      "enabled": true
+    }
+  }
+}
