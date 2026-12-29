@@ -27,7 +27,7 @@ All 14 WAV samples are included in [`samples/`](samples/) using the exact offici
 | **`emma-vyom`** *(default EN)* | English (`en`) | Female | [emma-vyom_dry.wav](samples/emma-vyom_dry.wav) | [emma-vyom_music.wav](samples/emma-vyom_music.wav) |
 | **`jack-vyom`** | English (`en`) | Male | [jack-vyom_dry.wav](samples/jack-vyom_dry.wav) | [jack-vyom_music.wav](samples/jack-vyom_music.wav) |
 
-> **Browser Player:** Open [`samples/index.html`](samples/index.html) locally — or enable **GitHub Pages** (`Settings → Pages → main / (root)`) to let visitors click **Play** on every dry & with-music sample right in the browser!
+> **Browser Player:** Open [`samples/index.html`](samples/index.html) locally — or visit the live player once **GitHub Pages** (`Settings → Pages → main / (root)`) is enabled: `https://kuldeepsandhu5sss.github.io/vyom-voice/samples/`
 
 ### Official Showcase Scripts
 - **Hindi (`deep-vyom`, `deepanshi-vyom`, `veer-vyom`):**
@@ -80,7 +80,7 @@ Measured on Windows (Python 3.12, `sherpa-onnx 1.13.8`, `deep-vyom`, `num_thread
 
 ### 1. Install
 ```bash
-git clone https://github.com/<your-username>/vyom-voice.git
+git clone https://github.com/kuldeepsandhu5sss/vyom-voice.git
 cd vyom-voice
 python -m venv .venv
 # Windows PowerShell: .venv\Scripts\Activate.ps1
