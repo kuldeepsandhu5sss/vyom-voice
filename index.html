@@ -24,6 +24,10 @@
       background: #161b22; border: 1px solid #30363d; border-radius: 12px;
       padding: 1rem 1.25rem; margin: 1rem 0;
     }
+    .card:target {
+      border-color: #58a6ff;
+      box-shadow: 0 0 0 2px #1f6feb55;
+    }
     .row {
       display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-top: 0.75rem;
     }
@@ -46,7 +50,7 @@
     <a href="https://github.com/kuldeepsandhu5sss/vyom-voice#quick-start--all-commands">Install Guide</a>
   </div>
 
-  <div class="card">
+  <div class="card" id="deep-vyom">
     <strong>deep-vyom</strong><span class="badge">Hindi · Male · Default</span>
     <div class="row">
       <div><div class="label">Without music (Dry)</div><audio controls preload="none" src="samples/deep-vyom_dry.wav"></audio></div>
@@ -54,7 +58,7 @@
     </div>
   </div>
 
-  <div class="card">
+  <div class="card" id="deepanshi-vyom">
     <strong>deepanshi-vyom</strong><span class="badge">Hindi · Female</span>
     <div class="row">
       <div><div class="label">Without music (Dry)</div><audio controls preload="none" src="samples/deepanshi-vyom_dry.wav"></audio></div>
@@ -62,7 +66,7 @@
     </div>
   </div>
 
-  <div class="card">
+  <div class="card" id="veer-vyom">
     <strong>veer-vyom</strong><span class="badge">Hindi · Male (Alt)</span>
     <div class="row">
       <div><div class="label">Without music (Dry)</div><audio controls preload="none" src="samples/veer-vyom_dry.wav"></audio></div>
@@ -70,7 +74,7 @@
     </div>
   </div>
 
-  <div class="card">
+  <div class="card" id="diljot-vyom">
     <strong>diljot-vyom</strong><span class="badge pa">Punjabi · Male · Default</span>
     <div class="row">
       <div><div class="label">Without music (Dry)</div><audio controls preload="none" src="samples/diljot-vyom_dry.wav"></audio></div>
@@ -78,7 +82,7 @@
     </div>
   </div>
 
-  <div class="card">
+  <div class="card" id="simrat-vyom">
     <strong>simrat-vyom</strong><span class="badge pa">Punjabi · Female</span>
     <div class="row">
       <div><div class="label">Without music (Dry)</div><audio controls preload="none" src="samples/simrat-vyom_dry.wav"></audio></div>
@@ -86,7 +90,7 @@
     </div>
   </div>
 
-  <div class="card">
+  <div class="card" id="emma-vyom">
     <strong>emma-vyom</strong><span class="badge en">English · Female · Default</span>
     <div class="row">
       <div><div class="label">Without music (Dry)</div><audio controls preload="none" src="samples/emma-vyom_dry.wav"></audio></div>
@@ -94,7 +98,7 @@
     </div>
   </div>
 
-  <div class="card">
+  <div class="card" id="jack-vyom">
     <strong>jack-vyom</strong><span class="badge en">English · Male</span>
     <div class="row">
       <div><div class="label">Without music (Dry)</div><audio controls preload="none" src="samples/jack-vyom_dry.wav"></audio></div>
