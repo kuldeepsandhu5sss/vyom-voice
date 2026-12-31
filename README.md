@@ -127,6 +127,7 @@ vyom-voice download --all             # All 7 voices including veer-vyom
 vyom-voice download deep-vyom emma-vyom
 vyom-voice download diljot-vyom       # Installs shared model for diljot-vyom & simrat-vyom
 vyom-voice list                       # Show all voices + disk size + install status
+vyom-voice list --json                # Machine-readable JSON for AI agents (1-call lookup)
 vyom-voice remove veer-vyom           # Delete a downloaded voice
 vyom-voice doctor                     # Check Python, sherpa-onnx, audio player, disk
 ```

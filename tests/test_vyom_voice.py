@@ -612,6 +612,30 @@ class SetupAgentsTests(unittest.TestCase):
             self.assertEqual(vs_data["servers"]["vyom-voice"]["type"], "stdio")
             self.assertIn("vyom-voice", render_client_snippet("codevyom", command="vyom-voice"))
 
+    def test_missing_voice_error_lists_installed_and_cli_list_json(self) -> None:
+        from contextlib import redirect_stdout
+        from vyom_voice.cli import main as cli_main
+
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            _create_fake_voice(base, "my-custom-hi")
+            engine = VoiceEngine(
+                models_dir=base,
+                idle_seconds=0,
+                loader=lambda o, t, d, n: FakeTts(o.stem),
+            )
+            with self.assertRaises(FileNotFoundError) as ctx:
+                engine.synthesize("नमस्ते", voice="deep-vyom")
+            self.assertIn("my-custom-hi", str(ctx.exception))
+
+            buf = io.StringIO()
+            with redirect_stdout(buf):
+                rc = cli_main(["--models-dir", str(base), "list", "--json"])
+            self.assertEqual(rc, 0)
+            payload = json.loads(buf.getvalue())
+            ids = [v["id"] for v in payload["voices"] if v["installed"]]
+            self.assertEqual(ids, ["my-custom-hi"])
+
 
 if __name__ == "__main__":
     unittest.main()

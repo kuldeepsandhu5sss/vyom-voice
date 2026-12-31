@@ -16,7 +16,6 @@ from .engine import VoiceEngine, clean_for_speech, detect_audio_player
 from .expressive import VALID_STYLES
 from .http_server import serve_http
 from .mcp_server import serve_stdio
-from .setup_agents import SUPPORTED_CLIENTS, render_client_snippet, setup_targets
 from .voices import (
     PRESET_VOICES,
     get_models_dir,
@@ -81,7 +80,8 @@ def _build_parser() -> argparse.ArgumentParser:
         help="Delivery style: natural (default), auto (Auto-Director), motivational, bollywood_dramatic, bold_reel, sad, warm, conversational, dramatic, or neutral.",
     )
 
-    sub.add_parser("list", help="List preset and custom drop-in voices.")
+    p_list = sub.add_parser("list", help="List preset and custom drop-in voices.")
+    p_list.add_argument("--json", action="store_true", help="Output machine-readable JSON for AI agents.")
 
     p_dl = sub.add_parser("download", help="Download ready-to-use Piper voice models.")
     p_dl.add_argument(
@@ -126,7 +126,8 @@ def _build_parser() -> argparse.ArgumentParser:
         "clients",
         nargs="*",
         help=(
-            f"Targets: auto (default), all, or any of: {', '.join(SUPPORTED_CLIENTS)}."
+            "Targets: auto (default), all, or any of: codevyom, claude-code, opencode, "
+            "antigravity, antigravity-ide, codex, cursor, windsurf, vscode."
         ),
     )
     p_setup.add_argument(
@@ -184,16 +185,32 @@ def main(argv: Optional[List[str]] = None) -> int:
             return 0
 
         if args.command == "list":
-            print(f"Models dir: {models_dir}")
-            print(f"{'ID':<16} {'LANG':<7} {'GENDER':<8} {'STATUS':<12} {'DISK':<9} NAME")
+            voices = []
             for spec in list_all_voices(models_dir):
                 vdir = get_voice_dir(spec.id, models_dir)
                 installed = is_voice_installed(spec, models_dir)
-                status = "installed" if installed else "missing"
-                disk = f"{directory_size_mb(vdir):.1f} MB" if installed else "-"
+                voices.append(
+                    {
+                        "id": spec.id,
+                        "name": spec.name,
+                        "language": spec.language,
+                        "gender": spec.gender,
+                        "installed": installed,
+                        "disk_mb": directory_size_mb(vdir) if installed else 0.0,
+                        "custom": spec.custom,
+                    }
+                )
+            if args.json:
+                print(json.dumps({"models_dir": str(models_dir), "voices": voices}, ensure_ascii=False, indent=2))
+                return 0
+            print(f"Models dir: {models_dir}")
+            print(f"{'ID':<16} {'LANG':<7} {'GENDER':<8} {'STATUS':<12} {'DISK':<9} NAME")
+            for v in voices:
+                status = "installed" if v["installed"] else "missing"
+                disk = f"{v['disk_mb']:.1f} MB" if v["installed"] else "-"
                 print(
-                    f"{spec.id:<16} {spec.language:<7} {spec.gender:<8} "
-                    f"{status:<12} {disk:<9} {spec.name}"
+                    f"{v['id']:<16} {v['language']:<7} {v['gender']:<8} "
+                    f"{status:<12} {disk:<9} {v['name']}"
                 )
             return 0
 
@@ -245,6 +262,8 @@ def main(argv: Optional[List[str]] = None) -> int:
             return 0
 
         if args.command == "setup":
+            from .setup_agents import render_client_snippet, setup_targets
+
             if args.print_snippet:
                 targets = args.clients or ["codevyom"]
                 for t in targets:

@@ -37,6 +37,8 @@ from .voices import (
     find_model_files,
     get_models_dir,
     is_indic_tiny_installed,
+    is_voice_installed,
+    list_all_voices,
     resolve_voice,
     validate_punjabi_script,
 )
@@ -233,6 +235,16 @@ class VoiceEngine:
             gc.collect()
         return was_loaded
 
+    def _missing_voice_error(self, voice_id: str, voice_dir: Path) -> FileNotFoundError:
+        installed = [
+            spec.id for spec in list_all_voices(self.models_dir) if is_voice_installed(spec, self.models_dir)
+        ]
+        avail = f" Installed voices available now: {', '.join(installed)}." if installed else " No voice models installed yet."
+        return FileNotFoundError(
+            f"Voice model {voice_id!r} is not installed in {voice_dir}.{avail} "
+            f"Run: vyom-voice download {voice_id}"
+        )
+
     def _ensure_loaded_locked(
         self,
         voice_id: str,
@@ -245,10 +257,7 @@ class VoiceEngine:
             return self._tts
         files = find_model_files(voice_dir)
         if files is None:
-            raise FileNotFoundError(
-                f"Voice model {voice_id!r} is not installed in {voice_dir}. "
-                f"Run: vyom-voice download {voice_id}"
-            )
+            raise self._missing_voice_error(voice_id, voice_dir)
         # Release previous model BEFORE loading the new one to avoid peak RAM doubling.
         if self._tts is not None:
             self._tts = None
@@ -273,10 +282,7 @@ class VoiceEngine:
             self._loaded_voice_id = voice_id
             return self._tts
         if not is_indic_tiny_installed(model_dir):
-            raise FileNotFoundError(
-                f"Punjabi model for {voice_id!r} is not installed in {model_dir}. "
-                f"Run: vyom-voice download {voice_id}"
-            )
+            raise self._missing_voice_error(voice_id, model_dir)
         if self._tts is not None:
             self._tts = None
             self._loaded_voice_id = None

@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "vyom-voice"
 version = "0.2.0"
-description = "Ultra-tiny, headless, offline Hindi + English TTS (MCP + CLI + OpenAI-compatible API) for AI coding agents on <=500 MB RAM systems."
+description = "Ultra-tiny, headless, offline Hindi + Punjabi + English TTS (MCP + CLI + OpenAI-compatible API) for AI coding agents on <=500 MB RAM systems."
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]
