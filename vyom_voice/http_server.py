@@ -169,11 +169,13 @@ def create_server(
                 self._send_json(500, {"error": {"message": str(exc)}})
                 return
 
+            eff_style = engine.status().get("last_style") or style
             self.send_response(200)
             self.send_header("Content-Type", "audio/wav")
             self.send_header("Content-Length", str(len(wav_bytes)))
             self.send_header("X-Vyom-Voice", used_voice)
             self.send_header("X-Vyom-Sample-Rate", str(sr))
+            self.send_header("X-Vyom-Style", eff_style)
             self.end_headers()
             self.wfile.write(wav_bytes)
 

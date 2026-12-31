@@ -13,8 +13,10 @@ from typing import List, Optional
 from . import __version__
 from .downloader import directory_size_mb, download_voice, remove_voice
 from .engine import VoiceEngine, clean_for_speech, detect_audio_player
+from .expressive import VALID_STYLES
 from .http_server import serve_http
 from .mcp_server import serve_stdio
+from .setup_agents import SUPPORTED_CLIENTS, render_client_snippet, setup_targets
 from .voices import (
     PRESET_VOICES,
     get_models_dir,
@@ -62,9 +64,9 @@ def _build_parser() -> argparse.ArgumentParser:
     p_speak.add_argument("--speed", type=float, default=None, help="Speed (0.5 to 2.0; default auto per style, 1.18 for natural).")
     p_speak.add_argument(
         "--style",
-        choices=("neutral", "natural", "warm", "conversational", "dramatic"),
+        choices=VALID_STYLES,
         default="natural",
-        help="Delivery style: natural (default, most realistic dynamics), neutral, warm, conversational, or dramatic.",
+        help="Delivery style: natural (default), auto (Auto-Director), motivational, bollywood_dramatic, bold_reel, sad, warm, conversational, dramatic, or neutral.",
     )
 
     p_save = sub.add_parser("save", help="Synthesize speech to a WAV file.")
@@ -74,9 +76,9 @@ def _build_parser() -> argparse.ArgumentParser:
     p_save.add_argument("--speed", type=float, default=None, help="Speed (0.5 to 2.0; default auto per style, 1.18 for natural).")
     p_save.add_argument(
         "--style",
-        choices=("neutral", "natural", "warm", "conversational", "dramatic"),
+        choices=VALID_STYLES,
         default="natural",
-        help="Delivery style: natural (default), neutral, warm, conversational, or dramatic.",
+        help="Delivery style: natural (default), auto (Auto-Director), motivational, bollywood_dramatic, bold_reel, sad, warm, conversational, dramatic, or neutral.",
     )
 
     sub.add_parser("list", help="List preset and custom drop-in voices.")
@@ -111,10 +113,39 @@ def _build_parser() -> argparse.ArgumentParser:
     p_hook.add_argument("--speed", type=float, default=None)
     p_hook.add_argument(
         "--style",
-        choices=("neutral", "natural", "warm", "conversational", "dramatic"),
+        choices=VALID_STYLES,
         default="natural",
     )
     p_hook.add_argument("--max-chars", type=int, default=280)
+
+    p_setup = sub.add_parser(
+        "setup",
+        help="Auto-configure MCP for CodeVyom, Claude Code, OpenCode, Antigravity, Codex, Cursor, Windsurf, or VS Code.",
+    )
+    p_setup.add_argument(
+        "clients",
+        nargs="*",
+        help=(
+            f"Targets: auto (default), all, or any of: {', '.join(SUPPORTED_CLIENTS)}."
+        ),
+    )
+    p_setup.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="Preview config paths/changes without writing files.",
+    )
+    p_setup.add_argument(
+        "--print",
+        dest="print_snippet",
+        action="store_true",
+        help="Print ready-to-copy JSON/TOML config for the requested client(s) to stdout.",
+    )
+    p_setup.add_argument(
+        "--command",
+        dest="mcp_command",
+        default=None,
+        help="Override vyom-voice executable path written into client configs.",
+    )
 
     sub.add_parser("doctor", help="Check runtime, audio player, and installed models.")
     return parser
@@ -131,8 +162,10 @@ def main(argv: Optional[List[str]] = None) -> int:
             sr, used = engine.speak(
                 args.text, voice=args.voice, speed=args.speed, style=args.style
             )
+            eff = engine.status().get("last_style") or args.style
+            style_note = f"auto->{eff}" if args.style == "auto" else eff
             engine.unload()
-            print(f"Spoke using {used} ({sr} Hz, style={args.style})")
+            print(f"Spoke using {used} ({sr} Hz, style={style_note})")
             return 0
 
         if args.command == "save":
@@ -144,8 +177,10 @@ def main(argv: Optional[List[str]] = None) -> int:
                 speed=args.speed,
                 style=args.style,
             )
+            eff = engine.status().get("last_style") or args.style
+            style_note = f"auto->{eff}" if args.style == "auto" else eff
             engine.unload()
-            print(f"Saved {out} using {used} ({sr} Hz, style={args.style})")
+            print(f"Saved {out} using {used} ({sr} Hz, style={style_note})")
             return 0
 
         if args.command == "list":
@@ -207,6 +242,27 @@ def main(argv: Optional[List[str]] = None) -> int:
             engine = VoiceEngine(models_dir=models_dir, idle_seconds=0)
             engine.speak(spoken, voice=args.voice, speed=args.speed, style=args.style)
             engine.unload()
+            return 0
+
+        if args.command == "setup":
+            if args.print_snippet:
+                targets = args.clients or ["codevyom"]
+                for t in targets:
+                    if t in ("auto", "all"):
+                        raise ValueError("Use explicit client name(s) with --print.")
+                    print(f"# {t}")
+                    print(render_client_snippet(t, command=args.mcp_command))
+                return 0
+            results = setup_targets(
+                args.clients,
+                command=args.mcp_command,
+                dry_run=args.dry_run,
+                log=print,
+            )
+            if args.dry_run:
+                for res in results:
+                    print(f"--- {res.client} ({res.path}) ---")
+                    print(res.content.rstrip())
             return 0
 
         if args.command == "doctor":

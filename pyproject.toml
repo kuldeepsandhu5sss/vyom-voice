@@ -13,12 +13,6 @@ requires-python = ">=3.10"
 dependencies = [
     "sherpa-onnx>=1.12.0,<2.0.0",
 ]
-
-[project.optional-dependencies]
-punjabi = [
-    "onnxruntime>=1.17.0",
-    "numpy>=1.24.0",
-]
 keywords = ["tts", "hindi", "english", "mcp", "claude-code", "codex", "opencode", "sherpa-onnx", "piper", "offline"]
 classifiers = [
     "Development Status :: 4 - Beta",
@@ -28,6 +22,12 @@ classifiers = [
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
     "Topic :: Multimedia :: Sound/Audio :: Speech",
+]
+
+[project.optional-dependencies]
+punjabi = [
+    "onnxruntime>=1.17.0",
+    "numpy>=1.24.0",
 ]
 
 [project.scripts]

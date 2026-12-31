@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 import re
+import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple
@@ -184,15 +185,26 @@ VOICE_ALIASES: Dict[str, str] = {
 }
 
 
+def _is_writable_dir(path: Path) -> bool:
+    """Verify directory is actually writable (reliable on Windows where os.access lies)."""
+    if not path.is_dir():
+        return False
+    try:
+        with tempfile.NamedTemporaryFile(dir=path, prefix=".vyom-write-test-"):
+            return True
+    except OSError:
+        return False
+
+
 def get_models_dir(override: Optional[str | os.PathLike[str]] = None) -> Path:
-    """Resolve the models directory cleanly for both repo checkouts and pip installs."""
+    """Resolve a writable models directory cleanly for both repo checkouts and pip installs."""
     if override is not None:
         return Path(override).expanduser().resolve()
     env_dir = os.environ.get("VYOM_VOICE_MODELS_DIR")
     if env_dir:
         return Path(env_dir).expanduser().resolve()
     repo_candidate = Path(__file__).resolve().parent.parent / "models"
-    if repo_candidate.is_dir():
+    if repo_candidate.is_dir() and _is_writable_dir(repo_candidate):
         return repo_candidate
     return (Path.home() / ".vyom-voice" / "models").resolve()
 

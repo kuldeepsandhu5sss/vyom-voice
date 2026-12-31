@@ -80,20 +80,45 @@ Measured on Windows (Python 3.12, `sherpa-onnx 1.13.8`, `deep-vyom`, `num_thread
 
 ## Quick Start & All Commands
 
-### 1. Install
+### 1. Install (One-Line from GitHub or Local Clone)
 ```bash
+# Direct one-line install from GitHub (Hindi + English):
+pip install "git+https://github.com/kuldeepsandhu5sss/vyom-voice.git"
+
+# Direct one-line install WITH Punjabi (diljot-vyom & simrat-vyom, no PyTorch):
+pip install "vyom-voice[punjabi] @ git+https://github.com/kuldeepsandhu5sss/vyom-voice.git"
+
+# OR clone locally for development:
 git clone https://github.com/kuldeepsandhu5sss/vyom-voice.git
 cd vyom-voice
 python -m venv .venv
 # Windows PowerShell: .venv\Scripts\Activate.ps1
 # Linux / macOS:      source .venv/bin/activate
-
-# Core (Hindi + English — only sherpa-onnx):
-pip install -e .
-
-# With Punjabi (diljot-vyom & simrat-vyom — adds only onnxruntime + numpy, NO PyTorch):
 pip install -e ".[punjabi]"
 ```
+
+### 1.5 One-Second Auto Setup (CodeVyom, Claude Code, OpenCode, Antigravity, Codex, Cursor, Windsurf, VS Code)
+```bash
+# Auto-detect installed agents on this machine and wire vyom-voice MCP safely (creates .bak backups):
+vyom-voice setup auto
+
+# Or set up a specific agent instantly:
+vyom-voice setup codevyom
+vyom-voice setup claude-code
+vyom-voice setup opencode
+vyom-voice setup antigravity          # works for both Antigravity & Antigravity IDE
+vyom-voice setup codex
+vyom-voice setup cursor
+vyom-voice setup windsurf
+vyom-voice setup vscode               # writes workspace .vscode/mcp.json
+vyom-voice setup all                  # all global user-level configs
+
+# Preview without writing or print snippet directly:
+vyom-voice setup antigravity --dry-run
+vyom-voice setup codevyom --print
+```
+
+*(Note: If `Scripts/` is not on your Windows `PATH`, run `python -m vyom_voice setup auto` — `setup` automatically writes the exact full interpreter/executable path into each agent config!)*
 
 ### 2. Download & Manage Voices
 ```bash
@@ -118,8 +143,11 @@ vyom-voice speak "Build failed on line 42." --voice jack-vyom
 vyom-voice save "नमस्ते दोस्त!" -o hello.wav --voice deepanshi-vyom
 vyom-voice save "ਸਤਿ ਸ੍ਰੀ ਅਕਾਲ ਦੋਸਤੋ!" -o pa.wav --voice simrat-vyom
 
-# Delivery styles: natural (default), conversational, warm, dramatic, neutral
-vyom-voice save "एक कड़वी सच्चाई बताऊँ?" -o hook.wav --voice deep-vyom --style dramatic
+# Delivery styles:
+#   natural (default), auto (Zero-bloat Auto-Director picks mood from script!),
+#   motivational, bollywood_dramatic, bold_reel, sad, conversational, warm, dramatic, neutral
+vyom-voice save "मेहनत और हिम्मत से सपने पूरे करो!" -o motivate.wav --voice deep-vyom --style auto
+vyom-voice save "एक कड़वी सच्चाई बताऊँ?" -o hook.wav --voice deep-vyom --style bold_reel
 ```
 
 ### 4. AI Coding Tool Integrations
@@ -148,7 +176,9 @@ vyom-voice save "एक कड़वी सच्चाई बताऊँ?" -o 
 }
 ```
 
-**OpenCode** — [`examples/opencode.json`](examples/opencode.json) · **Codex CLI** — [`examples/codex.toml`](examples/codex.toml)
+**Ready-to-copy templates:** [`examples/codevyom.json`](examples/codevyom.json) · [`examples/claude-code.json`](examples/claude-code.json) · [`examples/opencode.json`](examples/opencode.json) · [`examples/antigravity.json`](examples/antigravity.json) · [`examples/codex.toml`](examples/codex.toml) · [`examples/cursor.json`](examples/cursor.json) · [`examples/windsurf.json`](examples/windsurf.json) · [`examples/vscode-mcp.json`](examples/vscode-mcp.json)
+
+**Windows download note:** `vyom-voice download` prefers built-in `curl.exe -4` on Windows (avoids IPv6 hangs that stall `urllib` ~10× slower) with HTTPS-only redirects, stall detection, and automatic fallback to `urllib`. Non-admin / read-only installs automatically store models in `~/.vyom-voice/models`.
 
 **CodeVyom / Any OpenAI-Compatible Client:**
 ```bash
@@ -179,6 +209,6 @@ python examples/generate_samples.py
 # Render a custom Hindi script with original royalty-free cinematic music
 python examples/render_showcase.py
 
-# Run full unit test suite (19 tests)
+# Run full unit test suite
 python -m unittest discover -s tests -v
 ```

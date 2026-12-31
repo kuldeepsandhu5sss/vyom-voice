@@ -9,6 +9,7 @@ from typing import Any, Dict, Optional
 from . import __version__
 from .downloader import directory_size_mb
 from .engine import VoiceEngine
+from .expressive import VALID_STYLES
 from .voices import (
     PUNJABI_SCRIPT_RULE,
     get_voice_dir,
@@ -52,8 +53,13 @@ TOOLS = [
                 },
                 "style": {
                     "type": "string",
-                    "enum": ["neutral", "natural", "warm", "conversational", "dramatic"],
-                    "description": "Delivery style: 'natural' (default, uncompressed human dynamics), 'neutral', 'warm', 'conversational', or 'dramatic'.",
+                    "enum": list(VALID_STYLES),
+                    "description": (
+                        "Delivery style (DSP + VITS pacing/warmth presets). Use 'auto' to let "
+                        "vyom-voice's zero-bloat Auto-Director pick from script mood, or specify "
+                        "'natural' (default), 'motivational', 'bollywood_dramatic', 'bold_reel', "
+                        "'sad', 'warm', 'conversational', 'dramatic', or 'neutral'."
+                    ),
                     "default": "natural",
                 },
             },
@@ -81,10 +87,18 @@ TOOLS = [
                     "description": "Destination .wav file path.",
                 },
                 "voice": {"type": "string", "default": "auto"},
-                "speed": {"type": "number", "default": 1.0},
+                "speed": {
+                    "type": "number",
+                    "description": "Optional speech speed (0.5 to 2.0). Omit to use the selected style's default pace.",
+                },
                 "style": {
                     "type": "string",
-                    "enum": ["neutral", "natural", "warm", "conversational", "dramatic"],
+                    "enum": list(VALID_STYLES),
+                    "description": (
+                        "Delivery style: 'auto' (Auto-Director from script), 'natural' (default), "
+                        "'motivational', 'bollywood_dramatic', 'bold_reel', 'sad', 'warm', "
+                        "'conversational', 'dramatic', or 'neutral'."
+                    ),
                     "default": "natural",
                 },
             },
@@ -122,8 +136,10 @@ def handle_tool_call(
             speed = None if raw_speed is None else float(raw_speed)
             style = str(arguments.get("style", "natural"))
             sr, used_voice = engine.speak(text, voice=voice, speed=speed, style=style)
+            eff = engine.status().get("last_style") or style
+            style_note = f"auto->{eff}" if style.strip().lower() == "auto" else eff
             return _text_result(
-                f"Spoke {len(text.strip())} chars using voice '{used_voice}' ({sr} Hz, style={style})."
+                f"Spoke {len(text.strip())} chars using voice '{used_voice}' ({sr} Hz, style={style_note})."
             )
 
         if name == "synthesize_wav":
@@ -138,8 +154,10 @@ def handle_tool_call(
             out, sr, used_voice = engine.save_wav(
                 text, output_path, voice=voice, speed=speed, style=style
             )
+            eff = engine.status().get("last_style") or style
+            style_note = f"auto->{eff}" if style.strip().lower() == "auto" else eff
             return _text_result(
-                f"Saved WAV to '{out}' using voice '{used_voice}' ({sr} Hz, style={style})."
+                f"Saved WAV to '{out}' using voice '{used_voice}' ({sr} Hz, style={style_note})."
             )
 
         if name == "list_voices":

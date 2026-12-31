@@ -1,0 +1,16 @@
+{
+  "mcpServers": {
+    "vyom-voice": {
+      "command": "vyom-voice",
+      "args": ["mcp"]
+    }
+  },
+  "_openai_compatible_http": {
+    "start_command": "vyom-voice serve --host 127.0.0.1 --port 3900",
+    "endpoint": "http://127.0.0.1:3900/v1/audio/speech",
+    "model": "vyom-voice-piper",
+    "voice": "auto",
+    "style": "auto",
+    "response_format": "wav"
+  }
+}

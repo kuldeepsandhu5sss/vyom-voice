@@ -18,14 +18,17 @@ from typing import Any, Callable, Dict, Optional, Tuple
 
 from .expressive import (
     DEFAULT_STYLE_SPEED,
+    DIRECTOR_PROFILES,
+    DIRECTOR_STYLES,
     VALID_STYLES,
+    apply_director_chain,
     apply_fade,
     apply_punjabi_chain,
     apply_warmth_chain,
     compact_pauses,
     gain_scale,
-    normalize_style,
     plan_beats,
+    resolve_style,
     synth_soft_breath,
     trim_silence,
     vits_expressiveness,
@@ -202,6 +205,7 @@ class VoiceEngine:
         self._tts: Any = None
         self._loaded_voice_id: Optional[str] = None
         self._loaded_key: Optional[tuple[str, float, float]] = None
+        self._last_style: Optional[str] = None
         self._timer: Optional[threading.Timer] = None
 
     def _cancel_timer_locked(self) -> None:
@@ -292,17 +296,19 @@ class VoiceEngine:
     ) -> Tuple[bytes, int, str]:
         """Synthesize text to 16-bit mono WAV bytes.
 
-        style: 'natural' (default: single-pass clean zero-tremor VITS 0.25/0.22,
-               compact pauses max 70 ms, 85 Hz HPF, 4 kHz de-grain, -11.5 dBFS active RMS),
-               'neutral' (raw engine output), 'warm', 'conversational', or 'dramatic'.
+        style: 'natural' (default locked clean chain), 'auto' (zero-bloat local
+               Auto-Director picking mood from script), 'motivational',
+               'bollywood_dramatic', 'bold_reel', 'sad', 'neutral', 'warm',
+               'conversational', or 'dramatic'.
         """
         cleaned = validate_text(text)
-        mode = normalize_style(style)
+        mode = resolve_style(cleaned, style)
         raw_speed = DEFAULT_STYLE_SPEED[mode] if speed is None else float(speed)
         spd = clamp_speed(raw_speed)
         spec, voice_dir = resolve_voice(voice, cleaned, self.models_dir)
         noise_scale, noise_scale_w = vits_expressiveness(mode)
         with self._lock:
+            self._last_style = mode
             self._cancel_timer_locked()
             if spec.engine == "indic_tiny_onnx":
                 validate_punjabi_script(cleaned)
@@ -319,10 +325,16 @@ class VoiceEngine:
                     tts.pause_s = 0.15
                     pa_speed = spd if speed is not None else 1.0
                 else:
+                    pa_speed_map = {
+                        "sad": 0.91,
+                        "bollywood_dramatic": 0.90,
+                        "motivational": 0.98,
+                        "bold_reel": 1.03,
+                    }
                     tts.n_timesteps = 16
                     tts.temperature = 0.18 if spec.speaker == "male" else 0.22
-                    tts.pause_s = 0.11
-                    pa_speed = spd if speed is not None else 0.96
+                    tts.pause_s = 0.14 if mode in ("sad", "bollywood_dramatic") else 0.11
+                    pa_speed = spd if speed is not None else pa_speed_map.get(mode, 0.96)
                 raw_wav = tts.synthesize(pa_text, voice=spec.speaker, speed=pa_speed, seed=42)
                 sr = int(tts.sample_rate)
                 samples = [float(x) for x in raw_wav]
@@ -352,7 +364,7 @@ class VoiceEngine:
             tts = self._ensure_loaded_locked(
                 spec.id, voice_dir, noise_scale=noise_scale, noise_scale_w=noise_scale_w
             )
-            if mode in ("neutral", "natural"):
+            if mode in ("neutral", "natural") or mode in DIRECTOR_STYLES:
                 audio = tts.generate(cleaned, sid=0, speed=spd)
                 if not audio.samples or int(audio.sample_rate) <= 0:
                     raise RuntimeError(
@@ -362,7 +374,7 @@ class VoiceEngine:
                 sr = int(audio.sample_rate)
                 if mode == "neutral":
                     wav_bytes = encode_wav_bytes(audio.samples, sr)
-                else:
+                elif mode == "natural":
                     trimmed = trim_silence(audio.samples, sr, threshold=0.012, keep_lead_ms=20.0, keep_tail_ms=40.0)
                     tightened = compact_pauses(
                         trimmed,
@@ -374,6 +386,20 @@ class VoiceEngine:
                     )
                     faded = apply_fade(tightened, sr, fade_ms=10.0)
                     cleaned_audio = apply_warmth_chain(faded, sr, style="natural")
+                    wav_bytes = encode_wav_bytes(cleaned_audio, sr)
+                else:
+                    prof = DIRECTOR_PROFILES[mode]
+                    trimmed = trim_silence(audio.samples, sr, threshold=0.012, keep_lead_ms=20.0, keep_tail_ms=40.0)
+                    tightened = compact_pauses(
+                        trimmed,
+                        sr,
+                        silence_threshold=0.010,
+                        min_pause_ms=float(prof["min_pause_ms"]),  # type: ignore[arg-type]
+                        short_ratio=float(prof["short_ratio"]),    # type: ignore[arg-type]
+                        max_pause_ms=float(prof["max_pause_ms"]),  # type: ignore[arg-type]
+                    )
+                    faded = apply_fade(tightened, sr, fade_ms=10.0)
+                    cleaned_audio = apply_director_chain(faded, sr, style=mode)
                     wav_bytes = encode_wav_bytes(cleaned_audio, sr)
             else:
                 beats = plan_beats(cleaned, base_speed=spd, style=mode)
@@ -475,8 +501,10 @@ class VoiceEngine:
     def status(self) -> Dict[str, Any]:
         with self._lock:
             loaded = self._loaded_voice_id
+            last_style = self._last_style
         return {
             "loaded_voice": loaded,
+            "last_style": last_style,
             "idle_seconds": self.idle_seconds,
             "num_threads": self.num_threads,
             "models_dir": str(self.models_dir),

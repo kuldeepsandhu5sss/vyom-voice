@@ -14,14 +14,195 @@ NOTE: Zero extra dependencies, pure stdlib `array('f')`, minimal RAM.
 from __future__ import annotations
 
 import array
+from collections import deque
 import math
 import random
 import re
 from dataclasses import dataclass
 from typing import List, Literal, Sequence
 
-StyleName = Literal["neutral", "natural", "warm", "conversational", "dramatic"]
-VALID_STYLES = ("neutral", "natural", "warm", "conversational", "dramatic")
+StyleName = Literal[
+    "auto",
+    "neutral",
+    "natural",
+    "warm",
+    "conversational",
+    "dramatic",
+    "motivational",
+    "bollywood_dramatic",
+    "bold_reel",
+    "sad",
+]
+DIRECTOR_STYLES = ("motivational", "bollywood_dramatic", "bold_reel", "sad")
+VALID_STYLES = (
+    "auto",
+    "neutral",
+    "natural",
+    "warm",
+    "conversational",
+    "dramatic",
+    "motivational",
+    "bollywood_dramatic",
+    "bold_reel",
+    "sad",
+)
+
+# Zero-bloat local Auto-Director presets (Piper VITS + studio DSP approximations).
+# NOTE: Piper VITS cannot consume free-text prompts like Indic Parler-TTS; these
+# presets map detected/requested mood to verified tremor-free VITS + EQ recipes.
+DIRECTOR_PROFILES: dict[str, dict[str, object]] = {
+    "motivational": {
+        "speed": 1.12,
+        "noise_scale": 0.30,
+        "noise_scale_w": 0.24,
+        "min_pause_ms": 75.0,
+        "max_pause_ms": 75.0,
+        "short_ratio": 0.48,
+        "hpf_hz": 72.0,
+        "low_shelf": (145.0, 2.2),
+        "mid_warm": (240.0, 1.0, 1.1),
+        "mud_cut": (430.0, -0.8, 1.3),
+        "presence": (3100.0, 1.4, 1.2),
+        "degrain": (4600.0, -0.9, 1.8),
+        "target_rms_db": -11.4,
+        "ceiling": 0.96,
+    },
+    "bollywood_dramatic": {
+        "speed": 1.02,
+        "noise_scale": 0.36,
+        "noise_scale_w": 0.28,
+        "min_pause_ms": 110.0,
+        "max_pause_ms": 145.0,
+        "short_ratio": 0.68,
+        "hpf_hz": 55.0,
+        "low_shelf": (110.0, 4.2),
+        "mid_warm": (205.0, 2.2, 1.0),
+        "mud_cut": (390.0, -1.2, 1.3),
+        "presence": (2850.0, 1.2, 1.1),
+        "degrain": (4400.0, -1.2, 1.7),
+        "target_rms_db": -11.6,
+        "ceiling": 0.96,
+    },
+    "bold_reel": {
+        "speed": 1.22,
+        "noise_scale": 0.28,
+        "noise_scale_w": 0.20,
+        "min_pause_ms": 55.0,
+        "max_pause_ms": 55.0,
+        "short_ratio": 0.38,
+        "hpf_hz": 82.0,
+        "low_shelf": (155.0, 1.8),
+        "mid_warm": (260.0, 0.7, 1.2),
+        "mud_cut": (440.0, -0.9, 1.4),
+        "presence": (2700.0, 2.0, 1.2),
+        "degrain": (4200.0, -0.8, 1.8),
+        "air_shelf": (5800.0, 1.2),
+        "target_rms_db": -10.8,
+        "ceiling": 0.96,
+    },
+    "sad": {
+        "speed": 1.01,
+        "noise_scale": 0.32,
+        "noise_scale_w": 0.26,
+        "min_pause_ms": 110.0,
+        "max_pause_ms": 165.0,
+        "short_ratio": 0.72,
+        "hpf_hz": 60.0,
+        "low_shelf": (125.0, 3.0),
+        "mid_warm": (220.0, 1.4, 1.0),
+        "mud_cut": (410.0, -0.9, 1.2),
+        "presence": (2600.0, 0.4, 1.1),
+        "degrain": (3800.0, -1.4, 1.6),
+        "air_shelf": (5600.0, -0.8),
+        "target_rms_db": -13.2,
+        "ceiling": 0.94,
+    },
+}
+
+_SAD_KEYWORDS = (
+    "अकेला", "अकेलापन", "ख़ामोशी", "खामोशी", "टूटने", "टूट गया", "रोने", "आँसू", "आंसू",
+    "दर्द", "तन्हा", "अलविदा", "खो दिया", "थक गया", "माफ़",
+    "ਇਕੱਲਾ", "ਇਕੱਲਾਪਣ", "ਟੁੱਟਣ", "ਰੋਣ", "ਦਰਦ", "ਹੰਝੂ", "ਚੁੱਪ", "ਥੱਕ",
+    "akela", "akelapan", "dard", "khamoshi", "toot", "tanha", "rona",
+    "lonely", "alone", "heartbreak", "pain", "tears", "crying", "missing you", "empty", "tired of",
+)
+_BOLLYWOOD_KEYWORDS = (
+    "इतिहास", "तूफ़ान", "तूफान", "तक़दीर", "तकदीर", "किस्मत", "कसम", "जंग", "आग",
+    "अंजाम", "ख़तरा", "खतरा", "ललकार", "शहंशाह", "कहानी शुरू",
+    "ਤੂਫ਼ਾਨ", "ਤਕਦੀਰ", "ਕਿਸਮਤ", "ਜੰਗ", "ਅੱਗ", "ਇਤਿਹਾਸ",
+    "toofan", "takdeer", "taqdeer", "kismat", "qismat", "itihas", "jung",
+    "destiny", "storm", "legend", "empire", "unstoppable", "blood", "battle", "rise from",
+)
+_MOTIVATIONAL_KEYWORDS = (
+    "सपने", "मेहनत", "ताक़त", "ताकत", "मंज़िल", "मंजिल", "शुरुआत", "पहला कदम", "हिम्मत",
+    "हथियार", "जीत", "यक़ीन", "यकीन", "मज़बूत", "मजबूत", "कामयाबी", "सफ़र", "सफर", "कोशिश",
+    "ਮਿਹਨਤ", "ਤਾਕਤ", "ਮੰਜ਼ਿਲ", "ਸ਼ੁਰੂਆਤ", "ਹਿੰਮਤ", "ਜਿੱਤ", "ਮਜ਼ਬੂਤ", "ਸਫ਼ਰ", "ਕਾਮਯਾਬੀ",
+    "mehnat", "sapne", "himmat", "manzil", "shuruat", "kamyabi", "taqat", "safar", "jeet",
+    "never give up", "discipline", "consistency", "believe in", "your dream", "first step",
+    "keep going", "success", "work hard", "focus on", "grow stronger",
+)
+_BOLD_REEL_KEYWORDS = (
+    "सेव कर", "शेयर कर", "फॉलो कर", "सच्चाई बताऊँ", "सच्चाई बताऊं", "ध्यान से सुनो",
+    "रुक जाओ", "सच ये है", "एक सच", "ये गलती",
+    "ਸੇਵ ਕਰ", "ਸ਼ੇਅਰ ਕਰ", "ਸੱਚ ਇਹ", "ਧਿਆਨ ਨਾਲ ਸੁਣ", "ਰੁਕੋ",
+    "save kar", "share kar", "follow kar", "sach ye hai", "suno", "ruko",
+    "save this", "stop scrolling", "hard truth", "listen closely", "watch this", "secret:", "fact:",
+)
+_TECHNICAL_KEYWORDS = (
+    "build", "commit", "git", "test", "tests", "passed", "failed", "error", "warning",
+    "deploy", "merged", "branch", "pull request", "file saved", "server", "api", "json",
+    "फ़ाइल", "टेस्ट", "कोड", "सर्वर", "बिल्ड", "एरर",
+)
+
+
+def detect_style(text: str) -> StyleName:
+    """Tiny zero-dependency script Auto-Director (<1 KB RAM).
+
+    Classifies Hindi (Devanagari), Punjabi (Gurmukhi), Hinglish, or English text into
+    one of the supported delivery styles. Technical/coding alerts and neutral text
+    safely fall back to 'natural'.
+    """
+    raw = (text or "").strip()
+    if not raw:
+        return "natural"
+    low = raw.lower()
+
+    # Keep coding-agent summaries crisp & distraction-free.
+    tech_hits = sum(1 for kw in _TECHNICAL_KEYWORDS if kw in low)
+    scores: dict[str, int] = {
+        "sad": sum(2 for kw in _SAD_KEYWORDS if kw in low),
+        "bollywood_dramatic": sum(2 for kw in _BOLLYWOOD_KEYWORDS if kw in low),
+        "motivational": sum(2 for kw in _MOTIVATIONAL_KEYWORDS if kw in low),
+        "bold_reel": sum(2 for kw in _BOLD_REEL_KEYWORDS if kw in low),
+    }
+
+    if tech_hits >= 1 and max(scores.values()) <= 2:
+        return "natural"
+
+    # Subtle punctuation cues (only nudge when content already signals mood/hook).
+    if "…" in raw or "..." in raw:
+        if scores["sad"] > 0:
+            scores["sad"] += 1
+        elif scores["bollywood_dramatic"] > 0:
+            scores["bollywood_dramatic"] += 1
+    if "!" in raw and len(raw) <= 140:
+        if scores["bold_reel"] > 0:
+            scores["bold_reel"] += 1
+        elif scores["motivational"] > 0:
+            scores["motivational"] += 1
+
+    best_style, best_score = max(scores.items(), key=lambda kv: kv[1])
+    if best_score < 2:
+        return "natural"
+    return best_style  # type: ignore[return-value]
+
+
+def resolve_style(text: str, style: str | None = "natural") -> StyleName:
+    """Normalize explicit style or auto-select via detect_style() when style='auto'."""
+    norm = normalize_style(style)
+    if norm == "auto":
+        return detect_style(text)
+    return norm
 
 
 def vits_expressiveness(style: StyleName) -> tuple[float, float]:
@@ -30,7 +211,10 @@ def vits_expressiveness(style: StyleName) -> tuple[float, float]:
     Lower noise_scale removes latent vocal tremor/shimmer ("kanpan");
     lower noise_scale_w prevents stretched vowels and loose syllable gaps.
     """
-    if style == "natural":
+    if style in DIRECTOR_PROFILES:
+        prof = DIRECTOR_PROFILES[style]
+        return (float(prof["noise_scale"]), float(prof["noise_scale_w"]))  # type: ignore[arg-type]
+    if style in ("natural", "auto"):
         return (0.25, 0.22)
     if style == "conversational":
         return (0.33, 0.25)
@@ -42,11 +226,16 @@ def vits_expressiveness(style: StyleName) -> tuple[float, float]:
 
 
 DEFAULT_STYLE_SPEED: dict[str, float] = {
+    "auto": 1.18,
     "natural": 1.18,
     "conversational": 1.15,
     "warm": 1.10,
     "dramatic": 1.12,
     "neutral": 1.00,
+    "motivational": 1.12,
+    "bollywood_dramatic": 1.02,
+    "bold_reel": 1.22,
+    "sad": 1.01,
 }
 
 # Split on sentence boundaries; keep mid-sentence clauses flowing naturally.
@@ -869,6 +1058,98 @@ def apply_warmth_chain(
         processed = _apply_studio_room(processed, sample_rate, wet=room_wet)
 
     return _compress_and_level(processed, sample_rate, target_rms_db=target_rms_db, ceiling=0.95)
+
+
+def lookahead_limit(
+    samples: Sequence[float],
+    sample_rate: int,
+    ceiling: float = 0.96,
+    look_ms: float = 4.0,
+    rel_ms: float = 115.0,
+) -> array.array:
+    """O(n) monotonic-deque lookahead peak limiter (zero tanh distortion, zero clipping)."""
+    n = len(samples)
+    if n == 0:
+        return array.array("f")
+    src = (
+        samples
+        if isinstance(samples, array.array) and samples.typecode == "f"
+        else array.array("f", (float(s) for s in samples))
+    )
+    look = max(1, int(sample_rate * look_ms / 1000.0))
+    rel = math.exp(-1.0 / max(1.0, sample_rate * rel_ms / 1000.0))
+    dq: deque[tuple[int, float]] = deque()
+    out = array.array("f", [0.0] * n)
+
+    def push(idx: int) -> None:
+        v = abs(src[idx])
+        while dq and dq[-1][1] <= v:
+            dq.pop()
+        dq.append((idx, v))
+
+    for j in range(min(look, n)):
+        push(j)
+    env = 1.0
+    for i in range(n):
+        hi = i + look
+        if hi < n:
+            push(hi)
+        while dq and dq[0][0] < i:
+            dq.popleft()
+        pk = dq[0][1] if dq else 0.0
+        target = (ceiling / pk) if pk > ceiling else 1.0
+        env = target if target < env else (rel * env + (1.0 - rel) * target)
+        y = src[i] * env
+        out[i] = ceiling if y > ceiling else (-ceiling if y < -ceiling else y)
+    return out
+
+
+def apply_director_chain(
+    samples: Sequence[float],
+    sample_rate: int,
+    style: StyleName,
+    bass_extra_db: float = 0.0,
+) -> array.array:
+    """Apply a verified studio DSP preset from DIRECTOR_PROFILES (pure stdlib)."""
+    n = len(samples)
+    if n == 0:
+        return array.array("f")
+    cfg = DIRECTOR_PROFILES[style]
+    hp = _highpass(float(cfg["hpf_hz"]), sample_rate)  # type: ignore[arg-type]
+    ls_f, ls_db = cfg["low_shelf"]  # type: ignore[misc]
+    ls = _low_shelf(float(ls_f), sample_rate, gain_db=float(ls_db) + bass_extra_db)
+    mw_f, mw_db, mw_q = cfg["mid_warm"]  # type: ignore[misc]
+    mw = _peaking_eq(float(mw_f), sample_rate, q=float(mw_q), gain_db=float(mw_db) + bass_extra_db * 0.35)
+    mc_f, mc_db, mc_q = cfg["mud_cut"]  # type: ignore[misc]
+    mc = _peaking_eq(float(mc_f), sample_rate, q=float(mc_q), gain_db=float(mc_db))
+    pr_f, pr_db, pr_q = cfg["presence"]  # type: ignore[misc]
+    pr = _peaking_eq(float(pr_f), sample_rate, q=float(pr_q), gain_db=float(pr_db))
+    dg_f, dg_db, dg_q = cfg["degrain"]  # type: ignore[misc]
+    dg = _peaking_eq(float(dg_f), sample_rate, q=float(dg_q), gain_db=float(dg_db))
+    air = None
+    if "air_shelf" in cfg:
+        af, adb = cfg["air_shelf"]  # type: ignore[misc]
+        air = _high_shelf(float(af), sample_rate, gain_db=float(adb))
+
+    processed = array.array("f", [0.0] * n)
+    for i, s in enumerate(samples):
+        x = dg.process(pr.process(mc.process(mw.process(ls.process(hp.process(float(s)))))))
+        processed[i] = air.process(x) if air is not None else x
+
+    sq_sum = 0.0
+    active_n = 0
+    for s in processed:
+        if abs(s) > 0.015:
+            sq_sum += s * s
+            active_n += 1
+    if active_n == 0:
+        return processed
+    active_rms = math.sqrt(sq_sum / active_n)
+    desired_rms = 10.0 ** (float(cfg["target_rms_db"]) / 20.0)  # type: ignore[arg-type]
+    makeup = min(10.0, desired_rms / max(1e-6, active_rms))
+    for i in range(n):
+        processed[i] *= makeup
+    return lookahead_limit(processed, sample_rate, ceiling=float(cfg["ceiling"]))  # type: ignore[arg-type]
 
 
 def gain_scale(db: float) -> float:

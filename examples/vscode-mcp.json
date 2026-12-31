@@ -1,0 +1,9 @@
+{
+  "servers": {
+    "vyom-voice": {
+      "type": "stdio",
+      "command": "vyom-voice",
+      "args": ["mcp"]
+    }
+  }
+}
